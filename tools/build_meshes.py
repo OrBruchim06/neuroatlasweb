@@ -46,6 +46,67 @@ TRI_PER_MM2 = 0.62
 
 QUANT = 16.0            # position units per mm  (0.0625 mm resolution)
 
+# ── derived parcellations ─────────────────────────────────────────────────
+# The 500 um segmentation resolves the thalamus, the hypothalamus, the
+# amygdala and the deep cerebellar nuclei as single solids. Their internal
+# nuclei are what a neurosurgical trainee actually needs, and drawing them as
+# free-floating ellipsoids beside the parent — which is what this atlas did
+# before — is both ugly and misleading: the parts did not add up to the whole,
+# so raising the detail level replaced a real structure with a scattering of
+# beans.
+#
+# Instead each parent's own measured volume is divided up. Seeds are placed in
+# the parent's own normalised frame and the volume is split by a weighted
+# (power) Voronoi diagram, so every voxel of the real structure belongs to
+# exactly one nucleus and the pieces reassemble into the measured envelope.
+# The boundaries are schematic — a power diagram is not a cytoarchitectonic
+# border — but the envelope, the volume and the topological order of the
+# nuclei are all real, and the app labels these as derived rather than
+# measured.
+#
+# Seed coordinates are fractions of the parent's per-side bounding box:
+#     u  0 = medial (third ventricle / midline)   1 = lateral
+#     v  0 = inferior                             1 = superior
+#     w  0 = posterior                            1 = anterior
+# Topology after Netter's Atlas of Neuroscience 4e:
+#   3.19 Thalamic nuclei · 16.2–16.3 Hypothalamus · 4.4 Cerebellum internal
+#   features · 16.10 Amygdala.
+PARCELS = {
+    'THM': dict(voxel=0.30, seeds=[
+        # key                 u     v     w    weight
+        ('@th-anterior',    0.38, 0.78, 0.90, 1.05),   # anterior nuclear group
+        ('@th-md',          0.20, 0.60, 0.55, 1.95),   # medial cell mass
+        ('@th-va-vl',       0.63, 0.52, 0.76, 1.55),   # ventral tier, anterior
+        ('@th-vpl',         0.68, 0.42, 0.44, 1.65),
+        ('@th-vpm',         0.46, 0.40, 0.34, 1.05),
+        ('@th-pulvinar',    0.52, 0.58, 0.13, 2.45),   # the big posterior mass
+        ('@th-lgn',         0.86, 0.12, 0.22, 0.90),
+        ('@th-mgn',         0.58, 0.13, 0.12, 0.80),
+        ('@th-cm',          0.42, 0.50, 0.45, 0.70),   # intralaminar
+    ], shell=('@th-reticular', 0.95, 0.60)),           # outer lateral lamina
+    'HTH': dict(voxel=0.22, seeds=[
+        ('@hy-preoptic',    0.30, 0.60, 0.92, 1.00),
+        ('@hy-scn',         0.16, 0.16, 0.78, 0.45),
+        ('@hy-pvn',         0.22, 0.82, 0.62, 0.70),
+        ('@hy-son',         0.55, 0.20, 0.72, 0.55),
+        ('@hy-vmh',         0.30, 0.42, 0.42, 0.80),
+        ('@hy-lha',         0.84, 0.55, 0.50, 1.60),
+        ('@hy-arcuate',     0.10, 0.06, 0.42, 0.75),
+        ('@hy-mammillary',  0.28, 0.12, 0.05, 1.25),
+        ('@hy-posterior',   0.34, 0.64, 0.20, 1.00),
+    ]),
+    'AMY': dict(voxel=0.26, seeds=[
+        ('@amy-bl',         0.68, 0.42, 0.45, 1.70),   # basolateral group
+        ('@amy-ce',         0.42, 0.78, 0.42, 0.85),   # central nucleus
+        ('@amy-cm',         0.20, 0.40, 0.55, 1.10),   # corticomedial group
+    ]),
+    'CbDN': dict(voxel=0.24, seeds=[
+        ('@cb-dentate',     0.80, 0.50, 0.45, 1.90),
+        ('@cb-interposed',  0.42, 0.48, 0.55, 0.85),
+        ('@cb-fastigial',   0.12, 0.55, 0.55, 0.75),
+    ]),
+}
+
 
 def load_tree(root):
     st = json.load(open(os.path.join(root, 'structures.json')))
@@ -358,6 +419,125 @@ def process(mesh, fill=True):
     return mesh if len(mesh.triangles) >= 8 else None
 
 
+def _signed_volume(V, T):
+    a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]
+    return float(np.einsum('ij,ij->i', a, np.cross(b, c)).sum() / 6.0)
+
+
+def parcellate(mesh, side, spec):
+    """Divide one already-processed structure into its named nuclei.
+
+    The parent is voxelised from its own signed distance field, every interior
+    voxel is claimed by the nearest seed under a power metric (squared
+    distance less the seed's weight, which is what lets a big nucleus such as
+    the pulvinar hold a big share without being placed off-centre), and each
+    claim is surfaced with marching cubes.
+
+    Adjacent pieces share the boundary voxel and so interpenetrate by half a
+    voxel after smoothing. That is deliberate: a gap between two nuclei would
+    show as a black seam, an overlap shows as nothing at all.
+    """
+    from skimage.measure import marching_cubes
+    from scipy.ndimage import distance_transform_edt, binary_closing, binary_opening
+
+    V = np.asarray(mesh.vertices)
+    b0, b1 = V.min(axis=0), V.max(axis=0)
+    ext = np.maximum(b1 - b0, 1e-3)
+    voxel = spec.get('voxel', 0.3)
+    lo = b0 - voxel * 2
+    dims = np.maximum(np.ceil((b1 + voxel * 2 - lo) / voxel).astype(int) + 1, 5)
+
+    scene = o3d.t.geometry.RaycastingScene()
+    scene.add_triangles(o3d.t.geometry.TriangleMesh.from_legacy(mesh))
+    axes = [lo[i] + np.arange(dims[i]) * voxel for i in range(3)]
+    P = np.stack(np.meshgrid(*axes, indexing='ij'), axis=-1).astype(np.float32)
+    sd = scene.compute_signed_distance(
+        o3d.core.Tensor(P.reshape(-1, 3), dtype=o3d.core.Dtype.Float32)).numpy().reshape(dims)
+    inside = sd < 0
+    if inside.sum() < 200:
+        return {}
+
+    # Medial edge of this side's box. +x is anatomical left, so a left-hand
+    # piece runs medial->lateral with increasing x and a right-hand piece the
+    # other way. A structure the 500 um segmentation could not separate across
+    # the midline — the hypothalamus, and the two thalami where the
+    # interthalamic adhesion joins them — arrives as one piece straddling x=0,
+    # and its nuclei are paired: seed both sides and let them share a label.
+    half = max(abs(float(b0[0])), abs(float(b1[0])), 1e-3)
+
+    def seed_xyz(u, v, w):
+        y, z = b0[1] + v * ext[1], b0[2] + w * ext[2]
+        if side > 0:
+            return [np.array([b0[0] + u * ext[0], y, z], np.float32)]
+        if side < 0:
+            return [np.array([b1[0] - u * ext[0], y, z], np.float32)]
+        return [np.array([u * half, y, z], np.float32),
+                np.array([-u * half, y, z], np.float32)]
+
+    pts = P[inside]
+    best = np.full(len(pts), 0, np.int16)
+    bestd = np.full(len(pts), np.inf, np.float32)
+    for i, (_key, u, v, w, wt) in enumerate(spec['seeds']):
+        for s in seed_xyz(u, v, w):
+            d = ((pts - s) ** 2).sum(axis=1) - wt * wt
+            m = d < bestd
+            bestd[m] = d[m]
+            best[m] = i
+
+    lab = np.full(dims, -1, np.int16)
+    lab[inside] = best
+    keys = [s[0] for s in spec['seeds']]
+
+    # a shell nucleus is a rind, not a blob — no seed can describe it. The
+    # thalamic reticular nucleus is exactly this: a thin lamina wrapped around
+    # the lateral face, between the thalamus proper and the internal capsule.
+    if spec.get('shell'):
+        skey, thick, from_u = spec['shell']
+        depth = distance_transform_edt(inside, sampling=voxel)
+        if side > 0:   rel = (P[..., 0] - b0[0]) / ext[0]
+        elif side < 0: rel = (b1[0] - P[..., 0]) / ext[0]
+        else:          rel = np.abs(P[..., 0]) / half
+        rind = inside & (depth < thick) & (rel > from_u)
+        lab[rind] = len(keys)
+        keys.append(skey)
+
+    out = {}
+    for i, key in enumerate(keys):
+        vol = (lab == i)
+        if vol.sum() < 25:
+            continue
+        # A power-diagram cell can end up with a one-voxel neck or a stray
+        # corner-touching pair, and marching cubes turns those into
+        # non-manifold edges that the manifold cleanup then deletes — leaving a
+        # visible hole in the nucleus. Rounding the mask off first is cheaper
+        # and more reliable than trying to repair the surface afterwards.
+        ball = np.ones((3, 3, 3), bool)
+        vol = binary_closing(vol, ball, iterations=1)
+        vol = binary_opening(vol, ball, iterations=1)
+        if vol.sum() < 25:
+            continue
+        try:
+            verts, faces, _n, _v = marching_cubes(
+                np.pad(vol.astype(np.float32), 1), level=0.5)
+        except (ValueError, RuntimeError):
+            continue
+        verts = (verts - 1.0) * voxel + lo
+        if _signed_volume(verts, faces) < 0:
+            faces = faces[:, ::-1]
+        m = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(verts),
+                                      o3d.utility.Vector3iVector(faces.astype(np.int32)))
+        # marching cubes on a Voronoi cell can leave a few stray voxels behind
+        idx, cnt, _ = m.cluster_connected_triangles()
+        idx = np.asarray(idx); cnt = np.asarray(cnt)
+        if len(cnt) > 1:
+            m.remove_triangles_by_mask(cnt[idx] < cnt.max() * 0.15)
+            m.remove_unreferenced_vertices()
+        m = process(m)
+        if m is not None:
+            out[key] = m
+    return out
+
+
 def hemisphere_dirs(n):
     """Low-discrepancy directions on the +z hemisphere (cosine weighted)."""
     out = []
@@ -452,6 +632,32 @@ def main():
                     pieces[(s['acronym'], side)] = m
         print(f"  [{i+1:>3}/{len(wanted)}] {s['acronym']:<7} {s['name'][:44]}", flush=True)
 
+    # ── pass 1b: divide the deep grey masses into their nuclei ────────────
+    derived, derived_of = set(), {}
+    for acr, spec in PARCELS.items():
+        got = 0
+        for (a, side) in [k for k in pieces if k[0] == acr]:
+            for key, m in parcellate(pieces[(a, side)], side, spec).items():
+                derived.add(key)
+                derived_of[key] = acr
+                if side != 0:
+                    pieces[(key, side)] = m
+                    got += 1
+                    continue
+                # a paired nucleus cut out of a midline mass still has to
+                # separate as a pair, so cut it on x=0 like any other
+                for sd, sub in split_plane(m):
+                    clean(sub)
+                    sub = close_holes(sub)
+                    clean(sub)
+                    sub.compute_vertex_normals()
+                    if len(sub.triangles) >= 8:
+                        pieces[(key, sd)] = sub
+                        got += 1
+        n_want = len(spec['seeds']) + (1 if spec.get('shell') else 0)
+        print(f"  parcellated {acr}: {got} pieces "
+              f"({n_want} nuclei x sides)", flush=True)
+
     # ── recentre on the whole-brain bounding box ──────────────────────────
     allv = np.concatenate([np.asarray(m.vertices) for m in pieces.values()])
     lo, hi = allv.min(axis=0), allv.max(axis=0)
@@ -468,17 +674,31 @@ def main():
     # ── pass 2: bake AO against the assembled specimen ────────────────────
     # one combined occluder: feeding open3d a few hundred separate geometries
     # crashes its BVH builder, and a single buffer is faster to trace anyway
-    occ_v, occ_t, base = [], [], 0
-    for m in pieces.values():
-        V = np.asarray(m.vertices, dtype=np.float32)
-        T = np.asarray(m.triangles, dtype=np.uint32) + base
-        occ_v.append(V); occ_t.append(T); base += len(V)
-    occ_v = np.concatenate(occ_v); occ_t = np.concatenate(occ_t)
-    scene = o3d.t.geometry.RaycastingScene()
-    scene.add_triangles(o3d.core.Tensor(occ_v, dtype=o3d.core.Dtype.Float32),
-                        o3d.core.Tensor(occ_t, dtype=o3d.core.Dtype.UInt32))
-    print(f'baking ambient occlusion over {len(occ_t):,} occluder triangles...')
-    ao = bake_ao(pieces, scene)
+    def occluder(items):
+        occ_v, occ_t, base = [], [], 0
+        for m in items:
+            V = np.asarray(m.vertices, dtype=np.float32)
+            T = np.asarray(m.triangles, dtype=np.uint32) + base
+            occ_v.append(V); occ_t.append(T); base += len(V)
+        sc = o3d.t.geometry.RaycastingScene()
+        sc.add_triangles(o3d.core.Tensor(np.concatenate(occ_v), dtype=o3d.core.Dtype.Float32),
+                         o3d.core.Tensor(np.concatenate(occ_t), dtype=o3d.core.Dtype.UInt32))
+        return sc, len(np.concatenate(occ_t))
+
+    outer = {k: m for k, m in pieces.items() if k[0] not in derived}
+    scene, ntri = occluder(outer.values())
+    print(f'baking ambient occlusion over {ntri:,} occluder triangles...')
+    ao = bake_ao(outer, scene)
+
+    # Nuclei are shaded by each other, not by the structure they fill. Baked
+    # against the whole specimen they sit inside the parent envelope and come
+    # out uniformly black.
+    for acr in PARCELS:
+        kids = {k: m for k, m in pieces.items() if derived_of.get(k[0]) == acr}
+        if not kids:
+            continue
+        sub, _ = occluder(kids.values())
+        ao.update(bake_ao(kids, sub))
 
     # ── pack ──────────────────────────────────────────────────────────────
     pos_parts, ao_parts, idx_parts, index = [], [], [], []
@@ -530,6 +750,8 @@ def main():
         f.write('const ATLAS_HEADER = ' + json.dumps(header) + ';\n')
         f.write('const ATLAS_INDEX = ' + json.dumps(index, separators=(',', ':')) + ';\n')
         f.write('const ATLAS_META = ' + json.dumps(meta, separators=(',', ':')) + ';\n')
+        f.write('const ATLAS_DERIVED = ' + json.dumps(
+            {k: derived_of[k] for k in sorted(derived)}, separators=(',', ':')) + ';\n')
         f.write('const ATLAS_BLOB = "' + b64 + '";\n')
 
     # Boundary edges are what stencil capping actually cares about: a closed

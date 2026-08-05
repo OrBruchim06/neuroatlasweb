@@ -23,6 +23,7 @@ for (const n of byId.values()) {
 }
 (function setDepth(n, d) { n.depth = d; n.children.forEach(c => setDepth(c, d + 1)); })(byId.get('brain'), 0);
 (function setDepth(n, d) { n.depth = d; n.children.forEach(c => setDepth(c, d + 1)); })(byId.get('ventricles'), 0);
+(function setDepth(n, d) { n.depth = d; n.children.forEach(c => setDepth(c, d + 1)); })(byId.get('vasculature'), 0);
 
 const hasShape = n => !!(n.mesh || n.geo);
 function hasGeoBelow(n) {
@@ -53,6 +54,7 @@ function ancestry(node) { const a = []; let n = node; while (n) { a.unshift(n); 
 const CORTICAL_ROOTS = new Set(['frontal','parietal','temporal','occipital','insula','limbic','olfactory-cortex']);
 function isCortical(node) { return ancestry(node).some(a => CORTICAL_ROOTS.has(a.id)); }
 function isVentricular(node) { return ancestry(node).some(a => a.id === 'ventricles'); }
+function isVascular(node) { return ancestry(node).some(a => a.id === 'vasculature'); }
 
 /* colour: inherited from the nearest ancestor that declares one, shifted a
    little per sibling so neighbouring parcels stay distinguishable */
@@ -199,6 +201,43 @@ function makeMaterial(color) {
    positions the moment the detail changed. */
 const groupInfo = new Map();   // 'nodeId|side' -> {c, dir, reach}
 
+/* Separation direction, resolved in the specimen's own normalised extents
+   rather than in millimetres. The brain is about 170 mm front to back, 140
+   across and 115 tall, so a raw outward vector parts it mostly along its
+   longest axis and hardly at all vertically — and an earlier lateral
+   multiplier, added to stop bilateral pairs separating through each other,
+   pushed it the rest of the way into a purely sideways fan. Dividing each
+   component by the half-extent of its own axis first makes a structure at the
+   vertex travel as far up as one at the frontal pole travels forward.
+
+   The lateral term is a floor rather than a multiplier: a paired structure on
+   the midline has almost no outward vector of its own, so it needs a nudge to
+   pick a side, but it should not dominate one that does.
+
+   The direction is taken from the *parent group's* centre, not the brain's.
+   Measured from the brain's centre, every level of a left-hemisphere chain
+   repeats the same large lateral offset — hemisphere, lobe, gyrus all point
+   sideways — and the displacements add up into a fan that is almost purely
+   left-and-right. Parent-relative, the hemispheres part laterally once, and
+   below that the frontal lobe goes forward, the occipital back, the parietal
+   up and the temporal down, as they should. */
+const SPREAD_LATERAL = 0.17;
+const _half = new THREE.Vector3();
+const _rel = new THREE.Vector3();
+function spreadVector(c, from, side) {
+  sceneBox.getSize(_half).multiplyScalar(0.5);
+  const v = new THREE.Vector3(
+    (c.x - from.x) / Math.max(_half.x, 1) + side * SPREAD_LATERAL,
+    (c.y - from.y) / Math.max(_half.y, 1),
+    (c.z - from.z) / Math.max(_half.z, 1));
+  if (v.lengthSq() < 1e-6) v.set(0.14, 0.26, 0.08);
+  // how far out the group sits overall — this sets the distance travelled
+  _rel.set((c.x - brainCenter.x) / Math.max(_half.x, 1),
+           (c.y - brainCenter.y) / Math.max(_half.y, 1),
+           (c.z - brainCenter.z) / Math.max(_half.z, 1));
+  return { dir: v.normalize(), reach: Math.min(1, _rel.length()) };
+}
+
 const meshesOf = new Map();     // geo-node id -> [mesh]
 const allMeshes = [];
 const brainCenter = new THREE.Vector3(0, 0, 0);
@@ -253,13 +292,18 @@ function buildScene() {
       g.c.addScaledVector(m.userData.centroid, w); g.w += w;
     }
   }
-  for (const [k, g] of acc2) {
-    const c = g.c.clone().multiplyScalar(1 / Math.max(g.w, 1e-6));
-    const side = +k.split('|')[1];
-    const v = c.clone().sub(brainCenter);
-    v.x = v.x * 2.1 + side * 14;
-    if (v.lengthSq() < 1e-4) v.set(0.2, 0.4, 0.1);
-    groupInfo.set(k, { c, dir: v.clone().normalize(), reach: Math.min(1, v.length() / 92) });
+  const gc = new Map();
+  for (const [k, g] of acc2) gc.set(k, g.c.clone().multiplyScalar(1 / Math.max(g.w, 1e-6)));
+  for (const [k, c] of gc) {
+    const cut = k.lastIndexOf('|');
+    const node = byId.get(k.slice(0, cut));
+    const side = +k.slice(cut + 1);
+    const pid = node && node.parentNode ? node.parentNode.id : null;
+    const from = (pid && (gc.get(pid + '|' + side) || gc.get(pid + '|0'))) || brainCenter;
+    /* Only the hemisphere-level split needs the lateral floor; adding it again
+       further down just re-flattens the fan. */
+    const sv = spreadVector(c, from, node && node.depth <= 1 ? side : side * 0.3);
+    groupInfo.set(k, { c, dir: sv.dir, reach: sv.reach });
   }
 
   // cortical labels sit on the surface, not at the centre of the slab
@@ -268,6 +312,187 @@ function buildScene() {
     tmp.copy(m.userData.centroid).sub(brainCenter).normalize();
     m.userData.anchor.addScaledVector(tmp, m.userData.radius * 0.55);
   }
+
+  balanceSpread();
+  buildLandmarks();
+  buildSurfacePoints();
+}
+
+/* ── where a leader lands ──────────────────────────────────────────────
+   A leader has to end on the surface facing you. Finding that by casting a
+   ray costs a full triangle walk — three.js ships no BVH — and at 500 000
+   triangles that was six milliseconds per label, which is most of a frame for
+   one name.
+
+   The answer does not need a ray. For each mesh, take the vertex farthest
+   along each of fourteen fixed directions once at load; at draw time pick the
+   entry whose direction best matches the line of sight. Fourteen dot products
+   instead of a quarter of a million triangle tests, and because the table is
+   fixed the point slides across the surface as the view turns rather than
+   hopping between whatever the ray happened to hit. */
+const SURF_DIRS = (() => {
+  const d = [];
+  for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) for (const c of [-1, 0, 1]) {
+    if (!a && !b && !c) continue;
+    if (Math.abs(a) + Math.abs(b) + Math.abs(c) === 2) continue;   // keep faces + corners
+    d.push(new THREE.Vector3(a, b, c).normalize());
+  }
+  return d;
+})();
+
+function buildSurfacePoints() {
+  for (const m of allMeshes) {
+    const a = m.geometry.attributes.position.array;
+    const n = a.length / 3;
+    const bestD = new Float32Array(SURF_DIRS.length).fill(-Infinity);
+    const pts = new Float32Array(SURF_DIRS.length * 3);
+    // one pass over the vertices, all directions at once
+    for (let i = 0; i < n; i++) {
+      const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2];
+      for (let k = 0; k < SURF_DIRS.length; k++) {
+        const d = SURF_DIRS[k];
+        const t = x * d.x + y * d.y + z * d.z;
+        if (t > bestD[k]) { bestD[k] = t; pts[k * 3] = x; pts[k * 3 + 1] = y; pts[k * 3 + 2] = z; }
+      }
+    }
+    m.userData.surfPts = pts;
+
+  }
+}
+
+/* ── depth pre-pass ────────────────────────────────────────────────────
+   An eighth-scale render of the opaque specimen with depth packed into RGBA,
+   read back once per label layout. Small enough that the readback stall does
+   not show, detailed enough that a gyrus is several pixels across. */
+const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+let depthRT = null, depthBuf = null, depthW = 0, depthH = 0;
+const _clearWas = new THREE.Color();
+const _opaqueSet = new Set();
+/* Only a cleared pixel reaches 1.0 exactly. Everything the specimen draws
+   lands around 0.9966 with this camera, which is why the threshold sits just
+   under 1 rather than at some round number below it. */
+const BG_DEPTH = 0.99995;
+
+function readDepth(w, h, opaque) {
+  /* A sixth of the canvas. An eighth could not tell a structure lying just
+     under the cortex from the cortex itself — the ribbon is two to four
+     millimetres and one pixel spanned more than that — and a quarter costs
+     nearly twice as much for detail the 500 um source does not carry. */
+  const dw = Math.max(48, Math.round(w / 6)), dh = Math.max(36, Math.round(h / 6));
+  if (!depthRT || dw !== depthW || dh !== depthH) {
+    if (depthRT) depthRT.dispose();
+    depthRT = new THREE.WebGLRenderTarget(dw, dh, { depthBuffer: true, stencilBuffer: false });
+    depthBuf = new Uint8Array(dw * dh * 4);
+    depthW = dw; depthH = dh;
+  }
+  /* Only what is actually solid writes depth. Ventricles and a ghosted cortex
+     are drawn see-through precisely so you can read what is behind them, and
+     a label for what is behind them should survive. */
+  const hidden = [];
+  _opaqueSet.clear();
+  for (const m of opaque) _opaqueSet.add(m);
+  for (const m of allMeshes) {
+    if (m.visible && !_opaqueSet.has(m)) { m.visible = false; hidden.push(m); }
+  }
+  depthMat.clippingPlanes = state.section.axis !== 'off' ? [SECTION] : null;
+  scene.overrideMaterial = depthMat;
+  const prevTarget = renderer.getRenderTarget();
+  const prevClear = renderer.getClearColor(_clearWas);
+  const prevAlpha = renderer.getClearAlpha();
+  /* White is the only clear colour that unpacks to exactly 1. The page's own
+     clear is transparent black, which unpacks to zero — the *nearest*
+     possible depth, so every empty pixel claimed something was pressed
+     against the lens. Opaque black is no better: it unpacks to 0.99609, and
+     with this camera's near and far planes the whole specimen sits at about
+     0.9966, so background would read as nearer than the brain. */
+  renderer.setClearColor(0xffffff, 1);
+  renderer.setRenderTarget(depthRT);
+  renderer.clear();
+  renderer.render(scene, camera);
+  renderer.readRenderTargetPixels(depthRT, 0, 0, dw, dh, depthBuf);
+  renderer.setRenderTarget(prevTarget);
+  renderer.setClearColor(prevClear, prevAlpha);
+  scene.overrideMaterial = null;
+  for (const m of hidden) m.visible = true;
+  return depthBuf;
+}
+
+/* three.js packs depth with the coarsest byte in alpha and the finest in red,
+   which is the reverse of the obvious reading — getting it backwards makes
+   every sample come out at the near plane, and every label reads as buried. */
+const UNPACK_DOWN = 255 / 256;
+function unpack(buf, i) {
+  return UNPACK_DOWN * (
+      buf[i]     / 255 / 16777216
+    + buf[i + 1] / 255 / 65536
+    + buf[i + 2] / 255 / 256
+    + buf[i + 3] / 255);
+}
+// non-linear buffer depth (0..1) to view-space millimetres
+function linearise(d) {
+  const n = camera.near, f = camera.far;
+  return (2 * n * f) / (f + n - (d * 2 - 1) * (f - n));
+}
+
+const _op = new THREE.Vector3();
+function occludedAt(world, buf) {
+  _op.copy(world).project(camera);
+  if (_op.z <= -1 || _op.z >= 1) return true;
+  const px = Math.round((_op.x * 0.5 + 0.5) * (depthW - 1));
+  // the render target's rows run bottom-up, unlike screen coordinates
+  const py = Math.round((_op.y * 0.5 + 0.5) * (depthH - 1));
+  if (px < 0 || py < 0 || px >= depthW || py >= depthH) return true;
+  const mine = linearise(_op.z * 0.5 + 0.5);
+  /* An empty pixel is not evidence of visibility, it is the absence of
+     evidence. Anything you can actually see drew itself into this buffer, so
+     a visible structure's own anchor pixel always holds something at roughly
+     its own depth. An empty one means the anchor missed the specimen — which
+     is what happens to a buried structure whose fourteen-direction extreme
+     point projects just past the silhouette of whatever encloses it, and is
+     how the white matter and the deep cerebellar nuclei kept claiming to be
+     in view from outside the brain. No evidence is treated as hidden. */
+  const at = (x, y) => {
+    if (x < 0 || y < 0 || x >= depthW || y >= depthH) return -1;
+    const d = unpack(buf, (y * depthW + x) * 4);
+    return d >= BG_DEPTH ? -1 : linearise(d);
+  };
+  const here = at(px, py);
+  /* An empty pixel is not evidence of visibility, it is the absence of
+     evidence. Anything you can see drew itself into this buffer, so a visible
+     structure's own anchor pixel always holds something at roughly its own
+     depth. An empty one means the anchor missed the specimen — which happens
+     to a buried structure whose fourteen-direction extreme point projects
+     just past the silhouette of whatever encloses it. No evidence is hidden. */
+  if (here < 0) return true;
+
+  /* Slope-scaled bias, the same trick a shadow map uses for the same reason.
+     A flat surface facing the camera needs almost no tolerance; one seen
+     edge-on changes depth by centimetres across a single pixel of a
+     sixth-scale buffer, and a fixed millimetre figure either lets buried
+     structures through or culls the visible face of the cerebellum. The
+     gradient is clamped so a silhouette or the wall of a sulcus cannot buy an
+     unlimited reprieve. */
+  const l = at(px - 1, py), r = at(px + 1, py);
+  const d0 = at(px, py - 1), u = at(px, py + 1);
+  const gx = l >= 0 && r >= 0 ? Math.abs(r - l) / 2 : 0;
+  const gy = d0 >= 0 && u >= 0 ? Math.abs(u - d0) / 2 : 0;
+  const tol = 1.5 + Math.min(9, Math.max(gx, gy) * 1.4);
+  return here < mine - tol;
+}
+
+const _sv = new THREE.Vector3();
+const _toCam = new THREE.Vector3();
+const _probe = new THREE.Vector3();
+function surfacePoint(mesh, toward, out) {
+  const pts = mesh.userData.surfPts;
+  if (!pts) return out.copy(mesh.userData.centroid).add(mesh.position);
+  _sv.copy(toward).normalize();
+  let best = -Infinity, bi = 0;
+  for (let k = 0; k < SURF_DIRS.length; k++) {
+    const t = SURF_DIRS[k].dot(_sv);
+    if (t > best) { best = t; bi = k; }
+  }
+  return out.set(pts[bi * 3], pts[bi * 3 + 1], pts[bi * 3 + 2]).add(mesh.position);
 }
 
 /* ── cross-section caps ────────────────────────────────────────────────
@@ -402,6 +627,7 @@ const state = {
   cortex: 'solid',        // solid | ghost | hidden
   hemi: 'both',           // both | left | right
   ventricles: false,
+  vessels: false,
   labels: true,
   selected: null,
   hovered: null,
@@ -429,10 +655,11 @@ function recomputeUnits() {
   activeNodes = [];
   collectActive(byId.get('brain'), state.level, activeNodes);
   if (state.ventricles) collectActive(byId.get('ventricles'), 9, activeNodes);
+  if (state.vessels) collectActive(byId.get('vasculature'), 9, activeNodes);
 
   const groups = new Map();
   for (const g of activeNodes) {
-    const u = g.overlay || (g.parentNode && ancestry(g).some(a => a.id === 'ventricles'))
+    const u = g.overlay || (g.parentNode && (isVentricular(g) || isVascular(g)))
       ? (g.depth <= state.level ? g : unitFor(g, Math.max(state.level, 1)))
       : unitFor(g, state.level);
     if (!groups.has(u.id)) groups.set(u.id, { node: u, meshes: [] });
@@ -454,9 +681,10 @@ function recomputeUnits() {
     }
     acc.multiplyScalar(1 / Math.max(wsum, 1e-6));
     const centroid = acc.clone();
-    const v = centroid.clone().sub(brainCenter);
-    v.x *= 1.75;
-    if (v.lengthSq() < 1e-4) v.set(0.2, 0.4, 0.1);
+    const pnode = grp.node.parentNode;
+    const parentC = s => (pnode && ((groupInfo.get(pnode.id + '|' + s) || groupInfo.get(pnode.id + '|0') || {}).c))
+                      || brainCenter;
+    const uv = spreadVector(centroid, parentC(0), 0);
     /* Separation direction is resolved per side, not per unit: a bilateral
        structure's two halves average to the midline, so a unit-level direction
        has no lateral component at all and the brain only ever opened up, down,
@@ -474,12 +702,9 @@ function recomputeUnits() {
     for (const sub of subs.values()) {
       sub.c.multiplyScalar(1 / Math.max(sub.w, 1e-6));
       sideGroups.push(sub);
-      const sv = sub.c.clone().sub(brainCenter);
-      sv.x = sv.x * 2.1 + sub.side * 14;      // a guaranteed lateral component
-      if (sv.lengthSq() < 1e-4) sv.set(0.2, 0.4, 0.1);
-      const dir = sv.clone().normalize();
-      const reach = Math.min(1, sv.length() / 92);
-      for (const m of sub.meshes) { m.userData.spreadDir = dir; m.userData.spreadReach = reach; }
+      const sv = spreadVector(sub.c, parentC(sub.side),
+                              grp.node.depth <= 1 ? sub.side : sub.side * 0.3);
+      for (const m of sub.meshes) { m.userData.spreadDir = sv.dir; m.userData.spreadReach = sv.reach; }
     }
 
     const bb = new THREE.Box3();
@@ -490,7 +715,7 @@ function recomputeUnits() {
       radius: rad,
       frameRadius: bb.isEmpty() ? rad : bb.getSize(new THREE.Vector3()).length() / 2,
       rep,
-      dir: v.clone().normalize(), reach: Math.min(1, v.length() / 88),
+      dir: uv.dir, reach: uv.reach,
       color: resolveColor(grp.node)
     };
     units.push(unit);
@@ -498,7 +723,7 @@ function recomputeUnits() {
   }
 
   for (const u of units) {
-    u._surfMesh = null; u._surfLocal = null; u._visPoint = null; u._occScore = 0; u._occluded = undefined;
+    u._occScore = 0; u._occluded = undefined; u._box = null;
     for (const m of u.meshes) m.material.uniforms.uColor.value.copy(u.color);
   }
   buildSpreadStacks();
@@ -526,6 +751,35 @@ function buildSpreadStacks() {
     });
     m.userData.stack = stack.length ? stack : null;
   }
+}
+
+/* Parting the hemispheres is unavoidably a sideways move, and it is the
+   largest single displacement in the stack, so even with parent-relative
+   directions the assembly opens up half again as wide as it does tall. This
+   measures what the stacks actually produce along each axis and scales them
+   to match, so driving the slider up opens the specimen roughly equally in
+   all three — which is what makes it possible to fly in from any side.
+
+   Measured once, from the full hierarchy rather than from whatever detail
+   level happens to be showing: a gain that changed with the level would shift
+   an already separated brain every time the detail moved, which is exactly
+   what the cumulative stack exists to prevent. */
+const SPREAD_AXIS = new THREE.Vector3(1, 1, 1);
+function balanceSpread() {
+  const t = new THREE.Vector3();
+  let ax = 0, ay = 0, az = 0, n = 0;
+  for (const m of allMeshes) {
+    t.set(0, 0, 0);
+    ancestry(m.userData.node).filter(nd => nd.depth >= 1).forEach((node, i) => {
+      const g = groupInfo.get(node.id + '|' + m.userData.side) || groupInfo.get(node.id + '|0');
+      if (g) t.addScaledVector(g.dir, (SPREAD_BASE + SPREAD_GAIN * g.reach) * Math.pow(SPREAD_FALLOFF, i));
+    });
+    ax += Math.abs(t.x); ay += Math.abs(t.y); az += Math.abs(t.z); n++;
+  }
+  if (n < 8 || ax < 1 || ay < 1 || az < 1) return;
+  const mean = (ax + ay + az) / (3 * n);
+  const clamp = v => Math.max(0.5, Math.min(2.4, v));
+  SPREAD_AXIS.set(clamp(mean / (ax / n)), clamp(mean / (ay / n)), clamp(mean / (az / n)));
 }
 
 function applyVisibility() {
@@ -569,6 +823,11 @@ function applySpread(instant) {
       const reach = m.userData.spreadReach !== undefined ? m.userData.spreadReach : u.reach;
       off.copy(dir).multiplyScalar(state.spread * (SPREAD_BASE + SPREAD_GAIN * reach));
     }
+    off.multiply(SPREAD_AXIS);
+    /* The vessels stay where they are. Their entire use is as a fixed frame
+       of reference — a nucleus 8 mm from the basilar is only 8 mm from the
+       basilar if the basilar has not moved too. */
+    if (isVascular(m.userData.node)) off.set(0, 0, 0);
     if (instant) m.position.copy(off);
     else m.position.lerp(off, 0.18);
   }
@@ -1004,11 +1263,17 @@ function renderCard(node) {
   const measured = meshes.length ? meshes[0].userData.measured : null;
   const unitNow = units.find(x => x.node.id === node.id);
   const loc = unitNow ? localization(unitNow) : null;
+  const near = unitNow ? relations(unitNow, 4) : [];
+  const derivedFrom = node.mesh && typeof ATLAS_DERIVED !== 'undefined' ? ATLAS_DERIVED[node.mesh] : null;
   const source = measured === null
     ? { cls: 'grouped', text: 'Drawn as its parts' }
-    : measured
-      ? { cls: 'measured', text: 'Measured · Allen Human Reference Atlas' }
-      : { cls: 'schematic', text: 'Schematic · placed by enclosing structure' };
+    : derivedFrom
+      ? { cls: 'derived', text: 'Derived · a division of the measured ' +
+          ((ATLAS_META[derivedFrom] || {}).name || derivedFrom) +
+          '. The envelope and volume are measured; the internal boundary is schematic.' }
+      : measured
+        ? { cls: 'measured', text: 'Measured · Allen Human Reference Atlas' }
+        : { cls: 'schematic', text: 'Schematic · placed in the measured frame' };
 
   card.innerHTML = `
     <header class="card-head">
@@ -1028,6 +1293,9 @@ function renderCard(node) {
     ${loc ? `<div class="card-metrics">
       <span>${loc.midline}</span><span>${loc.pole}</span><span>w×d×h <b>${loc.extent}</b></span>
     </div>` : ''}
+    ${near.length ? `<div class="card-near"><span class="card-clabel">Nearest landmarks</span><ul>${
+      near.map(r => `<li><b>${r.cm.toFixed(1)} cm</b> ${r.word} ${r.as}</li>`).join('')
+    }</ul><em>Closest approach of one surface to the other, measured in the assembled specimen. Deep grey structures carry the 500 &micro;m grain of the segmentation.</em></div>` : ''}
     ${circuits.length ? `<div class="card-circuits"><span class="card-clabel">On these pathways</span>${
       circuits.map(c => `<button class="chip" data-circuit="${c.id}"><i style="background:${c.accent}"></i>${c.name}</button>`).join('')
     }</div>` : ''}
@@ -1179,6 +1447,100 @@ function localization(u) {
   };
 }
 
+/* ── where it sits relative to the vessels ─────────────────────────────
+   Distance to the midline and to the frontal pole tells you where a
+   structure is on a diagram. It does not tell you what you would be working
+   next to. These are surface-to-surface distances from the structure to the
+   landmarks an approach is planned around — the named arteries and sinuses,
+   the commissures a stereotactic frame is set from, the ventricles.
+
+   Measured off the built geometry, nearest point to nearest point, in the
+   assembled specimen: the separation slider does not move the answer,
+   because the answer is about the intact brain. */
+const LANDMARKS = [
+  { id: 'basilar',            as: 'the basilar artery' },
+  { id: 'ica',                as: 'the internal carotid' },
+  { id: 'mca',                as: 'the middle cerebral artery' },
+  { id: 'aca',                as: 'the anterior cerebral artery' },
+  { id: 'pca',                as: 'the posterior cerebral artery' },
+  { id: 'acoa',               as: 'the anterior communicating artery' },
+  { id: 'achoroidal',         as: 'the anterior choroidal artery' },
+  { id: 'lenticulostriate',   as: 'the lenticulostriate perforators' },
+  { id: 'vertebral',          as: 'the vertebral artery' },
+  { id: 'sss',                as: 'the superior sagittal sinus' },
+  { id: 'transverse-sinus',   as: 'the transverse sinus' },
+  { id: 'sigmoid-sinus',      as: 'the sigmoid sinus' },
+  { id: 'galen',              as: 'the vein of Galen' },
+  { id: 'icv',                as: 'the internal cerebral veins' },
+  { id: 'anterior-commissure', as: 'the anterior commissure' },
+  { id: 'cc-genu',            as: 'the genu of the corpus callosum' },
+  { id: 'cc-splenium',        as: 'the splenium' },
+  { id: 'third-ventricle',    as: 'the third ventricle' },
+  { id: 'fourth-ventricle',   as: 'the fourth ventricle' },
+  { id: 'lateral-ventricle',  as: 'the lateral ventricle' },
+  { id: 'thalamus',           as: 'the thalamus' },
+  { id: 'pineal',             as: 'the pineal' }
+];
+
+/* Vertices are sampled rather than used whole: a few hundred points on each
+   side of a pair put the nearest-approach distance within a few tenths of a
+   millimetre, which is finer than the 500 um segmentation underneath. */
+function samplePoints(meshes, budget) {
+  const out = [];
+  for (const m of meshes) {
+    const a = m.geometry.attributes.position.array;
+    const n = a.length / 3;
+    const step = Math.max(1, Math.floor(n / budget)) * 3;
+    for (let i = 0; i < a.length - 2; i += step) out.push(a[i], a[i + 1], a[i + 2]);
+  }
+  return out;
+}
+
+const landmarkPts = new Map();
+function buildLandmarks() {
+  landmarkPts.clear();
+  for (const L of LANDMARKS) {
+    const pts = samplePoints(meshesOf.get(L.id) || [], 130);
+    if (pts.length) landmarkPts.set(L.id, pts);
+  }
+}
+
+const AXIS_WORDS = [['lateral to', 'medial to'], ['above', 'below'], ['in front of', 'behind']];
+
+function relations(unit, want) {
+  const self = samplePoints(unit.meshes, 100);
+  if (!self.length) return [];
+  const kin = new Set(ancestry(unit.node).map(n => n.id));
+  (function down(n) { kin.add(n.id); n.children.forEach(down); })(unit.node);
+
+  const out = [];
+  for (const L of LANDMARKS) {
+    if (kin.has(L.id)) continue;
+    const P = landmarkPts.get(L.id);
+    if (!P) continue;
+    let best = Infinity, bi = 0, bj = 0;
+    for (let i = 0; i < self.length; i += 3) {
+      const ax = self[i], ay = self[i + 1], az = self[i + 2];
+      for (let j = 0; j < P.length; j += 3) {
+        const dx = ax - P[j], dy = ay - P[j + 1], dz = az - P[j + 2];
+        const d = dx * dx + dy * dy + dz * dz;
+        if (d < best) { best = d; bi = i; bj = j; }
+      }
+    }
+    if (!isFinite(best)) continue;
+    const v = [self[bi] - P[bj], self[bi + 1] - P[bj + 1], self[bi + 2] - P[bj + 2]];
+    // name the dominant direction — "2 cm from the basilar" is less use than
+    // "2 cm above the basilar"
+    let k = 0;
+    for (let i = 1; i < 3; i++) if (Math.abs(v[i]) > Math.abs(v[k])) k = i;
+    let word = AXIS_WORDS[k][v[k] >= 0 ? 0 : 1];
+    if (k === 0 && Math.abs(v[0]) < 4) word = 'alongside';
+    out.push({ cm: Math.sqrt(best) / 10, word, as: L.as });
+  }
+  out.sort((a, b) => a.cm - b.cm);
+  return out.slice(0, want || 3);
+}
+
 const rp = new THREE.Vector3();
 function toScreen(v, w, h) {
   rp.copy(v).project(camera);
@@ -1274,12 +1636,9 @@ const leadPool = (() => {
   };
 })();
 
-const DBG = { cands: 0, drawable: 0, reasons: {} };
 const leaderHits = [];        // {unit, tx,ty, sx, ax,ay} in screen pixels
 const labelEls = new Map();
 const proj = new THREE.Vector3();
-const occRay = new THREE.Raycaster();
-let occCursor = 0, surfCursor = 0, newCursor = 0;
 
 function updateLabels(w, h) {
   const rulers = drawRulers(w, h);
@@ -1304,7 +1663,6 @@ function updateLabels(w, h) {
      instantly — the ray test below refines it but no longer has to carry it.
      Suspended when the cortex is opened up or the regions are pulled apart,
      because then the far side really is in view. */
-  const R = DBG.reasons = { behind: 0, offplate: 0, tiny: 0, nosub: 0, farcull: 0 };
   const viewDir = new THREE.Vector3();
   camera.getWorldDirection(viewDir);
   const cullFar = state.cortex === 'solid' && state.spread < 0.04 && !state.isolateId;
@@ -1319,14 +1677,22 @@ function updateLabels(w, h) {
        re-latch; picking the nearer side of a bilateral pair is a choice
        between two or three stable options rather than between 150 meshes,
        which is what used to make big units flicker. */
+    /* Which member of the unit the leader points at. Taking the first mesh in
+       the group was arbitrary and often wrong: "Commissures & tracts" holds
+       the whole cerebral white matter plus six tracts, and anchoring on
+       whichever happened to be first put the dot on a structure buried behind
+       the occipital lobe while some other member was in plain view — or the
+       reverse, which is what kept naming it from behind. The frontmost member
+       is the one you would actually be looking at. */
     let sub = null, bestD = Infinity;
     for (const sg of u.sideGroups || []) {
-      const m0 = sg.meshes.find(m => m.visible);
-      if (!m0) continue;
-      const p = sg.c.clone().add(m0.position);
-      if (!kept(p)) continue;
-      const d = p.distanceTo(camPos);
-      if (d < bestD) { bestD = d; sub = { p, m0 }; }
+      for (const m of sg.meshes) {
+        if (!m.visible) continue;
+        const p = surfacePoint(m, _toCam.copy(camPos).sub(m.userData.centroid).sub(m.position), _probe);
+        if (!kept(p)) continue;
+        const d = p.distanceTo(camPos);
+        if (d < bestD) { bestD = d; sub = { p: sg.c.clone().add(m.position), m0: m, surf: p.clone() }; }
+      }
     }
 
     // centre cut away by the section: fall back to the last point actually
@@ -1334,43 +1700,35 @@ function updateLabels(w, h) {
     if (sub && cullFar && sub.p.distanceTo(camPos) > brainRadius * 0.55) {
       relV.copy(sub.p).sub(brainCenter);
       const len = relV.length();
-      if (len > brainRadius * 0.22 && relV.dot(viewDir) / len > 0.26) { R.farcull++; continue; }
+      if (len > brainRadius * 0.22 && relV.dot(viewDir) / len > 0.26) continue;
     }
 
     if (!sub) {
-      if (secOn && u._visPoint && kept(u._visPoint)) {
-        sub = { p: u._visPoint.clone(), m0: u.meshes.find(m => m.visible) };
-        bestD = sub.p.distanceTo(camPos);
-      } else { R.nosub++; continue; }
+      /* Every side group's centre is on the cut-away side: fall back to the
+         nearest surface point that survives the section, and if there is none
+         then this structure really has been sectioned out of view. */
+      if (secOn) {
+        const m0 = u.meshes.find(m => m.visible);
+        if (!m0) continue;
+        const p = surfacePoint(m0, _toCam.copy(camPos).sub(m0.userData.centroid), new THREE.Vector3());
+        if (!kept(p)) continue;
+        sub = { p, m0, surf: p.clone() };
+        bestD = p.distanceTo(camPos);
+      } else continue;
     }
 
-    /* The leader lands on the surface, not in the middle of the solid — a
-       point floating inside the form reads as ambiguous. It is found by
-       casting at the centre and taking the near face: the target never moves,
-       so the hit slides across the surface as the view turns rather than
-       hopping the way an unconstrained search would.
-
-       three.js has no BVH, so a hit test walks every triangle of the mesh.
-       Doing that for every label every frame costs more than the render does,
-       so the point is kept in the mesh's own frame and only re-cast a few
-       labels per frame in rotation — in between it rides along with the
-       anatomy, which is exactly where it should be anyway. */
+    /* The leader lands on the surface facing the camera, not in the middle of
+       the solid — a point floating inside the form reads as ambiguous. */
     const centre = sub.p;
-    let world = centre;
-    if (u._surfMesh && u._surfMesh.visible && u._surfLocal) {
-      const p = u._surfLocal.clone().add(u._surfMesh.position);
-      if (kept(p)) world = p;
-    } else if (u._visPoint && kept(u._visPoint)) {
-      world = u._visPoint;
-    }
+    const world = sub.surf || centre;
 
     proj.copy(world).project(camera);
-    if (proj.z >= 1 || proj.z <= -1) { R.behind++; continue; }
+    if (proj.z >= 1 || proj.z <= -1) continue;
     let sx = (proj.x * 0.5 + 0.5) * w, sy = (-proj.y * 0.5 + 0.5) * h;
 
     const fov = camera.fov * Math.PI / 180;
     const px = (u.radius / Math.max(1, bestD)) * (h / (2 * Math.tan(fov / 2)));
-    if (px < 7) { R.tiny++; continue; }
+    if (px < 7) continue;
 
     /* On screen means the structure is on screen, not its centre point. Fly in
        among the separated regions and the thing filling your view has its
@@ -1378,54 +1736,53 @@ function updateLabels(w, h) {
        exactly where they were most wanted. The leader then ends at the plate
        edge nearest the structure. */
     const reach = Math.min(px, 320);
-    if (sx < -reach || sx > w + reach || sy < -reach || sy > h + reach) { R.offplate++; continue; }
+    if (sx < -reach || sx > w + reach || sy < -reach || sy > h + reach) continue;
     sx = Math.max(10, Math.min(w - 10, sx));
     sy = Math.max(10, Math.min(h - 10, sy));
 
-    const near = bestD < Math.max(70, u.radius * 4.5) || px > 150;
-    cands.push({ unit: u, mesh: sub.m0, world, centre, sx, sy, px, dist: bestD, near, needSurf: !u._surfMesh });
+    /* One escape hatch, and a tight one: a structure you have flown right up
+       against still gets named even if something clips the line of sight.
+       It used to scale with the structure's own radius, which meant a unit as
+       large as the white matter was permanently "near" and could never be
+       culled — that is what kept labelling the limbic lobe and the
+       commissures through the back of the occipital lobe. */
+    const near = bestD < 62;
+    cands.push({ unit: u, mesh: sub.m0, world, centre, sx, sy, px, dist: bestD, near });
   }
 
-  /* One ray settles both questions at once: cast at the centre, take the first
-     surface on the kept side of any section, and if it belongs to this
-     structure then it is visible *and* that is where the leader should land.
-     Doing them separately meant two full triangle walks per label and the two
-     answers could disagree. The budget rises while the view is moving, since
-     that is when a stale verdict shows, and drops to almost nothing when it
-     settles. */
-  const probe = c => {
-    const u = c.unit;
-    occRay.far = Infinity;
-    occRay.set(camPos, c.centre.clone().sub(camPos).normalize());
-    const hits = occRay.intersectObjects(visibleMeshes, false);
-    let mine = false;
-    for (const hi of hits) {
-      if (!kept(hi.point)) continue;
-      if (hi.object.userData.unit === u) {
-        mine = true;
-        u._surfMesh = hi.object;
-        u._surfLocal = hi.point.clone().sub(hi.object.position);
-        u._visPoint = hi.point.clone();
-      }
-      break;
-    }
-    u._occScore = Math.max(-2, Math.min(2, (u._occScore || 0) + (mine ? 1 : -1)));
-    if (u._occScore >= 1) u._occluded = false;
-    else if (u._occScore <= -1) u._occluded = true;
-    if (!mine) { u._surfMesh = null; u._surfLocal = null; }
-  };
+  /* Occlusion from a depth pre-pass.
 
-  if (visibleMeshes.length && cands.length) {
-    const n = cands.length;
-    let budget = camMoving ? 16 : 4;
-    // unknowns first, scanned from a rotating start — always beginning at
-    // index 0 meant the same few were re-tested forever and the rest never were
-    for (let i = 0; i < n && budget > 0; i++) {
-      const c = cands[(newCursor + i) % n];
-      if (c.unit._occluded === undefined) { probe(c); budget--; }
+     Three approaches were tried here. Casting a ray per label is exact and
+     costs a full triangle walk — three.js ships no BVH, so at half a million
+     triangles that was six milliseconds for one name, and the budget of
+     sixteen rays a frame meant most verdicts were several frames stale. Then
+     bounding spheres, which are fast but cannot describe a gyrus: the sphere
+     that covers its length is mostly air, and a chain of smaller ones sitting
+     on its surface straddles the neighbours it touches, so every structure
+     reported itself blocked by the one beside it.
+
+     A depth buffer has neither problem. The scene renders once more at an
+     eighth scale into a packed-depth target, and each anchor compares its own
+     distance against what the buffer holds. It is exact for concave and thin
+     geometry alike, it costs one small vertex-bound pass, and it scales with
+     the number of labels rather than with the number of triangles.
+
+     The comparison is in linear millimetres rather than in the buffer's own
+     non-linear units, and the 3x3 neighbourhood takes the *farthest* sample:
+     an eighth-scale pixel covers a lot of specimen, and at a silhouette one
+     sub-pixel of visible surface is enough to justify a name. */
+  const dpx = readDepth(w, h, visibleMeshes);
+  if (dpx) {
+    for (const c of cands) {
+      const u = c.unit;
+      const blocked = occludedAt(c.world, dpx);
+      /* Hysteresis still earns its place: a structure can flicker as a
+         silhouette edge sweeps past it, and a name that blinks is worse than
+         one that lags by a frame. */
+      u._occScore = Math.max(-2, Math.min(2, (u._occScore || 0) + (blocked ? -1 : 1)));
+      if (u._occScore >= 1) u._occluded = false;
+      else if (u._occScore <= -1) u._occluded = true;
     }
-    newCursor = (newCursor + 5) % n;
-    for (let k = 0; k < budget; k++) probe(cands[occCursor++ % n]);
   }
 
   /* Anything hidden behind something else does not get named — except what
@@ -1436,12 +1793,20 @@ function updateLabels(w, h) {
     || c.near
     || state.selected === c.unit || state.hovered === c.unit);
 
-  /* Labels that were on screen last pass are placed first and judged more
-     leniently, so a crowded field settles instead of flickering. */
-  DBG.cands = cands.length; DBG.drawable = drawable.length;
+  /* What you are looking at is what is in the middle of the frame, so that is
+     what gets named first — and, since placement is greedy and the plate holds
+     only so many names, what gets named at all. Size still counts but is
+     capped: a structure can be enormous and half off the edge, and a name at
+     the edge of the plate is not what you turned the view to read.
+
+     Labels that were on screen last pass keep a small bonus so a crowded
+     field settles rather than reshuffling every frame. */
+  const midX = w / 2, midY = h / 2, midR = Math.hypot(midX, midY);
   const prio = c => (state.selected === c.unit ? 1e6 : 0)
                   + (state.hovered === c.unit ? 5e5 : 0)
-                  + (c.unit._placed ? 2e5 : 0) + c.px;
+                  + (c.unit._placed ? 1.2e5 : 0)
+                  + 1400 * (1 - Math.min(1, Math.hypot(c.sx - midX, c.sy - midY) / midR))
+                  + Math.min(c.px, 260);
   drawable.sort((a, b) => prio(b) - prio(a));
   for (const c of cands) c.unit._placedNow = false;
 
@@ -1461,40 +1826,100 @@ function updateLabels(w, h) {
   leaderHits.length = 0;
   leadPool.reset();
 
-  /* Labels are ranged down the two margins of the plate and joined to the
-     anatomy by long hairline leaders, the way an anatomical figure sets them.
-     The columns sit inside whatever the panels leave free, so text never runs
-     under the index or the caption card. */
-  const gutter = 10, rowGap = 5;
-  let colL = 6, colR = w - 6;
-  for (const sel of ['.panel', '#card.is-open']) {
-    const el = document.querySelector(sel);
-    if (!el) continue;
-    const cs = getComputedStyle(el);
-    if (cs.opacity === '0' || cs.display === 'none') continue;
-    const r = el.getBoundingClientRect();
-    if (r.width < 4) continue;
-    if (r.left < w * 0.5) colL = Math.max(colL, r.right + gutter);
-    else colR = Math.min(colR, r.left - gutter);
+  /* Labels are set the way a plate sets them: as near their own structure as
+     the crowding allows, in whatever direction there is room, joined by a
+     short hairline leader.
+
+     Strict left/right columns read well on an outline but fell apart once the
+     specimen filled the frame — every name ended up ranged down two edges with
+     rails running the width of the plate, and anything in the middle of the
+     view was never named at all. This is a greedy solver over a coarse
+     occupancy grid instead. Each label tries a fan of positions around its own
+     anchor, cheapest first: near beats far, clear background beats sitting on
+     the specimen, and holding last frame's position beats moving. The first
+     candidate that collides with nothing already placed wins; a label with no
+     free position anywhere is dropped rather than stacked. */
+  const CELL = 14;
+  const gw = Math.max(1, Math.ceil(w / CELL)), gh = Math.max(1, Math.ceil(h / CELL));
+  const grid = labelGrid(gw * gh);
+  const TAKEN = 1, INK = 2, ANCHOR = 4;
+
+  const markRect = (x0, y0, x1, y1, bit) => {
+    const a = Math.max(0, (x0 / CELL) | 0), b = Math.min(gw - 1, (x1 / CELL) | 0);
+    const c0 = Math.max(0, (y0 / CELL) | 0), c1 = Math.min(gh - 1, (y1 / CELL) | 0);
+    for (let y = c0; y <= c1; y++) { const row = y * gw; for (let x = a; x <= b; x++) grid[row + x] |= bit; }
+  };
+  /* Cost of putting a box here. Impossible if it lands on anything already
+     placed. Otherwise two numbers come back: how much of it sits over the
+     specimen, and — scanning a band around it rather than the box alone — how
+     close it would be to its neighbours. A name that merely avoids collision
+     can still be shoulder to shoulder with three others, which is the thing
+     that actually makes a plate hard to read. */
+  const ROOM = 22;                       // px of elbow room a label wants
+  const scanRect = (x0, y0, x1, y1) => {
+    const a = Math.max(0, (x0 / CELL) | 0), b = Math.min(gw - 1, (x1 / CELL) | 0);
+    const c0 = Math.max(0, (y0 / CELL) | 0), c1 = Math.min(gh - 1, (y1 / CELL) | 0);
+    let ink = 0, n = 0;
+    for (let y = c0; y <= c1; y++) {
+      const row = y * gw;
+      for (let x = a; x <= b; x++) { const v = grid[row + x]; if (v & TAKEN) return -1; if (v & INK) ink++; n++; }
+    }
+    const ea = Math.max(0, ((x0 - ROOM) / CELL) | 0), eb = Math.min(gw - 1, ((x1 + ROOM) / CELL) | 0);
+    const ec = Math.max(0, ((y0 - ROOM) / CELL) | 0), ed = Math.min(gh - 1, ((y1 + ROOM) / CELL) | 0);
+    let busy = 0, m = 0;
+    for (let y = ec; y <= ed; y++) {
+      const row = y * gw;
+      for (let x = ea; x <= eb; x++) { const v = grid[row + x]; if (v & (TAKEN | ANCHOR)) busy++; m++; }
+    }
+    _ink = n ? ink / n : 0;
+    return m ? busy / m : 0;
+  };
+  let _ink = 0;
+  // how much of a leader's run would cross text already set
+  const scanLine = (x0, y0, x1, y1) => {
+    const steps = Math.min(40, 1 + (Math.hypot(x1 - x0, y1 - y0) / CELL) | 0);
+    let hit = 0;
+    for (let i = 1; i <= steps; i++) {
+      const t = i / (steps + 1);
+      const gx = ((x0 + (x1 - x0) * t) / CELL) | 0, gy = ((y0 + (y1 - y0) * t) / CELL) | 0;
+      if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) continue;
+      if (grid[gy * gw + gx] & TAKEN) hit++;
+    }
+    return hit / steps;
+  };
+
+  for (const f of furniture) markRect(f.x, f.y, f.x + f.w, f.y + f.h, TAKEN);
+
+  /* Where the specimen is. A disc per structure at its projected size is a
+     crude silhouette, but it is free — the numbers are already computed for
+     the size test — and all the solver needs is somewhere emptier to aim at.
+     When the anatomy fills the frame every cell is inked, the term goes flat
+     and placement falls back to shortest-leader, which is the right answer
+     there anyway. */
+  const inkCap = Math.max(w, h) * 0.42;
+  for (const c of cands) {
+    const rr = Math.min(c.px, inkCap) / CELL;
+    const cx = c.sx / CELL, cy = c.sy / CELL, r2 = rr * rr;
+    const a = Math.max(0, Math.floor(cx - rr)), b = Math.min(gw - 1, Math.ceil(cx + rr));
+    const d0 = Math.max(0, Math.floor(cy - rr)), d1 = Math.min(gh - 1, Math.ceil(cy + rr));
+    for (let y = d0; y <= d1; y++) {
+      const dy = y - cy, row = y * gw;
+      for (let x = a; x <= b; x++) { const dx = x - cx; if (dx * dx + dy * dy <= r2) grid[row + x] |= INK; }
+    }
   }
 
-  /* Each column runs only as far as the chrome lets it: anything that
-     overlaps the column horizontally clips its top or its bottom. */
-  const COLW = Math.min(220, w * 0.22);
-  const bandOf = k => k === 'left'
-    ? { a: colL, b: colL + COLW }
-    : { a: colR - COLW, b: colR };
-  const lim = {};
-  for (const k of ['left', 'right']) {
-    const band = bandOf(k);
-    let top = 40, bot = h - 12;
-    for (const f of furniture) {
-      if (f.x > band.b || f.x + f.w < band.a) continue;      // no horizontal overlap
-      const mid = f.y + f.h / 2;
-      if (mid < h * 0.5) top = Math.max(top, f.y + f.h + gutter);
-      else bot = Math.min(bot, f.y - gutter);
+  /* Every anchor is marked before anything is placed, so the very first label
+     already knows which side of its structure the other names are coming
+     from. Without this the first few get the pick of the plate and everything
+     after them has to squeeze in around choices made blind. */
+  for (const c of cands) {
+    const r = 30 / CELL, ax = c.sx / CELL, ay = c.sy / CELL, r2 = r * r;
+    const a = Math.max(0, Math.floor(ax - r)), b = Math.min(gw - 1, Math.ceil(ax + r));
+    const d0 = Math.max(0, Math.floor(ay - r)), d1 = Math.min(gh - 1, Math.ceil(ay + r));
+    for (let y = d0; y <= d1; y++) {
+      const dy = y - ay, row = y * gw;
+      for (let x = a; x <= b; x++) { const dx = x - ax; if (dx * dx + dy * dy <= r2) grid[row + x] |= ANCHOR; }
     }
-    lim[k] = { top, bot: Math.max(top + 20, bot) };
   }
 
   // where the eye is: the leader's end on the anatomy, not the text box
@@ -1507,7 +1932,7 @@ function updateLabels(w, h) {
     if (!focus && pointerPx.seen) focus = { x: pointerPx.x, y: pointerPx.y };
   }
 
-  // measure, and choose a margin — sticky, so a label does not swap sides
+  // measure
   for (const c of drawable) {
     let el = labelEls.get(c.unit.node.id);
     if (!el) {
@@ -1552,58 +1977,83 @@ function updateLabels(w, h) {
       el._mh = Math.max(13, box.height || size * 1.3);
     }
     c.lw = el._mw; c.lh = el._mh;
-    c.side = c.unit._align || (c.sx < w * 0.5 ? 'left' : 'right');
-    if (!c.unit._align) c.unit._align = c.side;
   }
 
-  const rowH = Math.max(14, drawable.length ? Math.max(...drawable.map(c => c.lh)) : 15);
-  /* Thin the ranks when the panels squeeze the plate: a column that fits
-     vertically can still bury the specimen if there is no width to spare. */
-  const room = Math.max(0.42, Math.min(1, (colR - colL) / 720));
-  const capOf = k =>
-    Math.max(1, Math.floor(((lim[k].bot - lim[k].top + rowGap) / (rowH + rowGap)) * room));
+  /* A plate only holds so many names before it stops being readable, however
+     much empty background there is. */
+  const cap = Math.max(8, Math.min(46, Math.round(w * h / 34000)));
 
-  const cols = { left: [], right: [] };
-  for (const c of drawable) cols[c.side].push(c);
-  // spill from an overloaded margin into the other one before dropping any
-  for (const [from, to] of [['left', 'right'], ['right', 'left']]) {
-    while (cols[from].length > capOf(from) && cols[to].length < capOf(to)) {
-      const moved = cols[from].pop();
-      moved.side = moved.unit._align = to;
-      cols[to].push(moved);
-    }
-  }
-  for (const k of ['left', 'right']) if (cols[k].length > capOf(k)) cols[k].length = capOf(k);
-
-  /* Stack a column: every label wants to sit level with its own structure, so
-     start there and only push neighbours apart where they collide. */
-  for (const k of ['left', 'right']) {
-    const col = cols[k];
-    const { top, bot } = lim[k];
-    col.sort((a, b) => a.sy - b.sy);
-    let y = top;
-    for (const c of col) { c.ly = Math.max(y, Math.min(c.sy - rowH / 2, bot - rowH)); y = c.ly + rowH + rowGap; }
-    if ((y - rowGap) > bot) {
-      let yy = bot;
-      for (let i = col.length - 1; i >= 0; i--) { col[i].ly = Math.min(col[i].ly, yy - rowH); yy = col[i].ly - rowGap; }
-      for (const c of col) c.ly = Math.max(top, c.ly);
-    }
-  }
-
-  for (const k of ['left', 'right']) for (const c of cols[k]) {
+  const PAD = 3;
+  const placed = [];
+  let used = 0;
+  for (const c of drawable) {
+    if (used >= cap) break;
     const forced = state.selected === c.unit || state.hovered === c.unit;
-    const el = c.el;
+    const lw = c.lw, lh = c.lh;
+    const halfH = lh / 2;
+    let best = null, bestCost = Infinity;
+
+    const tryAt = (bx, by, dist, discount) => {
+      bx = Math.max(4, Math.min(w - lw - 4, bx));
+      by = Math.max(34, Math.min(h - lh - 4, by));
+      const busy = scanRect(bx - PAD, by - PAD, bx + lw + PAD, by + lh + PAD);
+      if (busy < 0) return;
+      const ink = _ink;
+      // leader leaves the text edge nearest the structure
+      const ex = c.sx < bx + lw / 2 ? bx - 2 : bx + lw + 2;
+      const ey = by + lh - 4;
+      const cross = scanLine(ex, ey, c.sx, c.sy);
+      /* Sitting on the specimen costs about a hundred pixels of leader. Any
+         more and deep structures went hunting for clear background right
+         across the plate, trailing a rail behind them; any less and the names
+         pile onto the brightest part of the figure. A crowded neighbourhood
+         costs about twice that again, which is what buys a name the trip
+         across to the open side of its own structure rather than wedging it
+         into the busy side. */
+      const cost = (dist * 0.85 + ink * 115 + busy * 260 + cross * 900) * discount;
+      if (cost < bestCost) { bestCost = cost; best = { bx, by, ex, ey }; }
+    };
+
+    /* Holding still is worth a lot: a solver that re-derives the best answer
+       every frame produces a field of names that twitch as the view turns. */
+    if (c.unit._box) {
+      const b = c.unit._box;
+      const d = Math.hypot(b.bx + lw / 2 - c.sx, b.by + halfH - c.sy);
+      if (d < 460) tryAt(b.bx, b.by, d, 0.45);
+    }
+
+    const DIRS = [0, -22, 22, -45, 45, -70, 70, -100, 100, -135, 135, 180];
+    const RINGS = [22, 40, 64, 96, 140, 200, 280, 380];
+    for (const ring of RINGS) {
+      for (const deg of DIRS) {
+        const a = deg * Math.PI / 180;
+        const cs = Math.cos(a), sn = Math.sin(a);
+        const px2 = c.sx + ring * cs, py2 = c.sy + ring * sn;
+        const bias = Math.max(-1, Math.min(1, cs * 1.7));
+        tryAt(px2 - lw * (0.5 - 0.5 * bias), py2 - halfH, ring, 1);
+      }
+      // a close ring that already reads clearly is not worth beating
+      if (best && bestCost < ring * 0.8) break;
+    }
+    if (!best) continue;
+
+    markRect(best.bx - PAD, best.by - PAD, best.bx + lw + PAD, best.by + lh + PAD, TAKEN);
+    c.unit._box = { bx: best.bx, by: best.by };
+    c.place = best; c.forced = forced;
+    placed.push(c);
+    used++;
+  }
+
+  for (const c of placed) {
+    const el = c.el, p = c.place;
     c.unit._placedNow = true;
     seen.add(c.unit.node.id);
 
-    const tx = k === 'left' ? Math.max(4, colL) : Math.max(colL, colR - c.lw);
-    const ty = c.ly;
-
-    let op = forced ? 1 : Math.max(0.5, Math.min(0.95, 0.42 + c.px / 120));
+    let op = c.forced ? 1 : Math.max(0.5, Math.min(0.95, 0.42 + c.px / 120));
     /* Clear the neighbourhood of whatever is being looked at. The falloff
        reaches zero well before the radius — a gentle ramp only dimmed the
        competition to about half, which was not enough to notice. */
-    if (focus && !forced) {
+    if (focus && !c.forced) {
       const R = state.labelFocus;
       const d = Math.hypot(c.sx - focus.x, c.sy - focus.y);
       if (d < R) {
@@ -1613,24 +2063,28 @@ function updateLabels(w, h) {
     }
 
     const fresh = el._sx === undefined || el.style.display === 'none';
-    const ease = fresh ? 1 : (Math.hypot(tx - el._sx, ty - el._sy) > 140 ? 1 : 0.45);
-    el._sx = fresh ? tx : el._sx + (tx - el._sx) * ease;
-    el._sy = fresh ? ty : el._sy + (ty - el._sy) * ease;
+    const ease = fresh ? 1 : (Math.hypot(p.bx - el._sx, p.by - el._sy) > 140 ? 1 : 0.45);
+    el._sx = fresh ? p.bx : el._sx + (p.bx - el._sx) * ease;
+    el._sy = fresh ? p.by : el._sy + (p.by - el._sy) * ease;
 
     el.style.display = op < 0.04 ? 'none' : 'block';
-    el.style.textAlign = k === 'left' ? 'right' : 'left';
+    el.style.textAlign = 'left';
     el.style.width = 'auto';
     el.style.transform = `translate(${el._sx.toFixed(1)}px, ${el._sy.toFixed(1)}px)`;
     el.style.opacity = op.toFixed(2);
     el.classList.toggle('is-sel', state.selected === c.unit);
     if (op < 0.04) continue;
 
-    // leader: out of the text, a short shoulder along the margin, then a long
-    // run to the structure
-    const ex = k === 'left' ? el._sx + c.lw + 3 : el._sx - 3;
+    /* Leader: out of the edge of the text facing the structure, a short
+       shoulder, then a straight run to the surface point. Close enough and it
+       is left off entirely — a name sitting on its own structure needs no
+       line, only the dot that makes it clickable. */
+    const left = c.sx < el._sx + c.lw / 2;
+    const ex = left ? el._sx - 2 : el._sx + c.lw + 2;
     const ey = el._sy + c.lh - 4;
-    const shoulder = k === 'left' ? Math.min(ex + 16, c.sx) : Math.max(ex - 16, c.sx);
-    leadPool.leader(ex, ey, shoulder, c.sx, c.sy, forced, op);
+    const gap = Math.hypot(c.sx - ex, c.sy - ey);
+    const shoulder = gap < 26 ? ex : ex + Math.sign(c.sx - ex) * Math.min(12, Math.abs(c.sx - ex));
+    leadPool.leader(gap < 16 ? shoulder : ex, ey, shoulder, c.sx, c.sy, c.forced, op);
     leaderHits.push({ unit: c.unit, tx: ex, ty: ey, sx: shoulder, ax: c.sx, ay: c.sy });
   }
   leadPool.flush();
@@ -1639,7 +2093,15 @@ function updateLabels(w, h) {
   for (const c of cands) c.unit._placed = c.unit._placedNow;
   rulerLayer.innerHTML = rulers.svg;
 
-  function hide(u) { const el = labelEls.get(u.node.id); if (el) el.style.display = 'none'; }
+}
+
+/* One scratch grid, reused. Allocating a fresh typed array per frame at this
+   size is the kind of garbage that shows up as a stutter every few seconds. */
+let GRIDBUF = null;
+function labelGrid(n) {
+  if (!GRIDBUF || GRIDBUF.length < n) GRIDBUF = new Uint8Array(n);
+  else GRIDBUF.fill(0, 0, n);
+  return GRIDBUF;
 }
 
 /* ── UI ───────────────────────────────────────────────────────────────── */
@@ -1824,7 +2286,7 @@ function wire() {
     clearFocus(); setView(HOME.theta, HOME.phi, HOME.radius); setSpread(0); setLevel(2);
     cam.goalTarget.copy(HOME.target || brainCenter);
     setCircuit(null); select(null); state.cortex = 'solid'; state.hemi = 'both';
-    state.ventricles = false; state.rulers = true;
+    state.ventricles = false; state.vessels = false; state.rulers = true;
     state.section = { axis: 'off', pos: 0.5, flip: false };
     state.triangulation = false;
     applySection();
@@ -1840,6 +2302,7 @@ function wire() {
     syncToggles(); applyVisibility();
   };
   $('#vent-btn').onclick = () => { state.ventricles = !state.ventricles; syncToggles(); recomputeUnits(); applySpread(true); };
+  $('#vessel-btn').onclick = () => { state.vessels = !state.vessels; syncToggles(); recomputeUnits(); applySpread(true); };
   $('#labels-btn').onclick = () => { state.labels = !state.labels; syncToggles(); };
   const spinBtn = $('#spin-btn');
   if (spinBtn) spinBtn.onclick = () => { state.spin = !state.spin; syncToggles(); };
@@ -1932,6 +2395,7 @@ function syncToggles() {
   $('#hemi-btn').textContent = hemiLabel[state.hemi];
   $('#hemi-btn').classList.toggle('is-on', state.hemi !== 'both');
   $('#vent-btn').classList.toggle('is-on', state.ventricles);
+  $('#vessel-btn').classList.toggle('is-on', state.vessels);
   $('#labels-btn').classList.toggle('is-on', state.labels);
   $('#labels-btn').textContent = state.labels ? 'Labels on' : 'Labels off';
   $('#rulers-btn').classList.toggle('is-on', state.rulers);
@@ -1968,10 +2432,16 @@ function resize() {
 addEventListener('resize', resize);
 
 let frame = 0, lastT = performance.now();
+/* Rolling cost of the work this frame actually does, in milliseconds, kept
+   separate from wall-clock frame rate — a browser tab that is not being
+   composited still runs the loop, just slowly, and the number that matters
+   when tuning is how long the work takes, not how often it is asked for. */
+const COST = { render: 0, labels: 0 };
 function tick() {
   requestAnimationFrame(tick);
   frame++;
-  const now = performance.now();
+  const _a = performance.now();
+  const now = _a;
   const dt = Math.min(0.1, (now - lastT) / 1000);
   lastT = now;
   flyStep(dt);
@@ -1982,8 +2452,12 @@ function tick() {
   if (state.circuit && frame % 6 === 0) { circuitGroup.clear(); drawCircuitPath(state.circuit.def, state.circuit.units); }
   updateCaps();
   renderer.render(scene, camera);
+  const _b = performance.now();
   // labels ease into place, so they can be laid out on alternate frames
   if (frame % 2 === 0) updateLabels(W, H);
+  const _c = performance.now();
+  COST.render += (_b - _a - COST.render) * 0.1;
+  COST.labels += (_c - _b - COST.labels) * 0.1;
 }
 
 /* ── boot ─────────────────────────────────────────────────────────────── */
@@ -2023,10 +2497,10 @@ function bootInner() {
   load.classList.add('is-done');
   setTimeout(() => load.remove(), 900);
   tick();
-  window.__atlas = { state, get units(){return units;}, allMeshes, byId, refreshHighlights, camera, cam, pointerPx, leaderHits, DBG };
+  window.__atlas = { state, get units(){return units;}, allMeshes, byId, refreshHighlights, camera, cam, pointerPx, leaderHits, relations, COST };
   const st = Geometry.stats();
   console.log(`atlas built in ${(performance.now() - t0).toFixed(0)} ms · ${allMeshes.length} meshes · ` +
-              `${st.tris.toLocaleString()} measured tris`, st.fit);
+              `${st.tris.toLocaleString()} tris`, `${st.derived} derived meshes`);
 }
 
 if (document.readyState === 'complete') setTimeout(boot, 20);

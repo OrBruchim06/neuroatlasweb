@@ -469,6 +469,7 @@ button:focus-visible,input:focus-visible{
 .card-source.is-measured::before{background:#5E8A6B}
 .card-source.is-schematic::before{background:var(--gold)}
 .card-source.is-grouped::before{background:rgba(60,44,34,.35)}
+.card-source.is-derived::before{background:#7F8C5A}
 
 /* ── top right: search + zoom ──────────────────────────────────────────── */
 .topright{margin-left:auto;display:flex;align-items:center;gap:14px}
@@ -553,6 +554,22 @@ body.is-controls-hidden .usage{opacity:0}
   font-family:var(--mono);font-size:10.5px;color:#6B5A48;
 }
 .card-metrics span b{color:#241C16;font-weight:600}
+
+/* distances to the vessels and midline landmarks an approach is planned on */
+.card-near{margin-top:14px;padding-top:12px;border-top:1px solid rgba(60,44,34,.2)}
+.card-near ul{list-style:none;margin:0;padding:0}
+.card-near li{
+  font-family:var(--serif);font-size:12.5px;line-height:1.65;color:#3A2E23;
+  display:flex;gap:8px;
+}
+.card-near li b{
+  font-family:var(--mono);font-size:11px;font-weight:600;color:#241C16;
+  min-width:52px;text-align:right;flex:none;
+}
+.card-near em{
+  display:block;margin-top:6px;font-family:var(--display);font-style:normal;
+  font-size:9.5px;letter-spacing:.06em;color:#96795A;
+}
 
 
 /* ── section controls ──────────────────────────────────────────────────── */

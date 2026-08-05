@@ -7,11 +7,12 @@
    geometry with stored flat normals reads as low-poly no matter how good the
    shading is.
 
-   Schematic structures (nuclei the 500 um segmentation cannot resolve) are
-   built as deformed ellipsoids and swept tubes in a hand-built frame, then
-   registered into the measured atlas: a per-axis similarity fitted from the
-   enclosing structure's bounding box, or from a least-squares fit across all
-   the landmark boxes for anything declared in the global frame.
+   Schematic structures — nuclei the 500 um segmentation cannot resolve, the
+   commissures, and the vasculature — are built as deformed ellipsoids and
+   swept tubes. Anything declared in the global frame is written in true
+   millimetres in the specimen's own frame and taken as it stands; a solid
+   declared against an enclosing structure is fitted to that structure's
+   measured bounding box.
    ========================================================================= */
 
 const Geometry = (function () {
@@ -119,37 +120,26 @@ const Geometry = (function () {
     return BOXES.get(acr + '|1') || BOXES.get(acr + '|0') || BOXES.get(acr + '|-1') || null;
   }
 
-  function fitGlobal() {
-    // least squares over every landmark box we have in both frames
-    const num = [0, 0, 0], den = [0, 0, 0], pairs = [];
-    for (const key of Object.keys(FRAMES)) {
-      const f = FRAMES[key];
-      if (!f.mesh) continue;
-      const box = frameBox(f.mesh);
-      if (!box) continue;
-      const ac = [0, 1, 2].map(i => (box.lo[i] + box.hi[i]) / 2);
-      const ar = [0, 1, 2].map(i => (box.hi[i] - box.lo[i]) / 2);
-      pairs.push({ oc: f.c, or: f.r, ac, ar });
-      for (let i = 0; i < 3; i++) { num[i] += ar[i] * f.r[i]; den[i] += f.r[i] * f.r[i]; }
-    }
-    const scale = [0, 1, 2].map(i => den[i] > 1e-6 ? num[i] / den[i] : 1);
-    const offset = [0, 0, 0];
-    for (const p of pairs) for (let i = 0; i < 3; i++) offset[i] += p.ac[i] - scale[i] * p.oc[i];
-    for (let i = 0; i < 3; i++) offset[i] = pairs.length ? offset[i] / pairs.length : 0;
-    return { scale, offset };
-  }
+  const IDENTITY = { s: [1, 1, 1], o: [0, 0, 0] };
 
-  let GLOBAL_FIT = null;
+  /* A frame with no `mesh` is the specimen's own frame, taken as it stands.
 
+     This used to be a least-squares similarity fitted across every landmark
+     frame at once, on the theory that it would absorb any difference between
+     the hand-built coordinate system and the measured one. It did the
+     opposite: the landmark half-extents were hand estimates and did not agree
+     with the measured boxes, so the fit came out at about 1.4x and pushed the
+     commissures out with it — the genu of the corpus callosum ended up 66 mm
+     in front of the anterior commissure, nearly at the frontal pole. The
+     schematic coordinates were always written in true millimetres against the
+     same origin the build script uses, so the honest transform is none at
+     all, and anything out of place is now a wrong coordinate rather than a
+     wrong fit — which is a fault you can see and correct. */
   function makeXform(frameKey) {
     const f = FRAMES[frameKey] || FRAMES.global;
-    if (!f.mesh) {
-      if (!GLOBAL_FIT) GLOBAL_FIT = fitGlobal();
-      const { scale, offset } = GLOBAL_FIT;
-      return { s: scale, o: offset };
-    }
+    if (!f.mesh) return IDENTITY;
     const box = frameBox(f.mesh);
-    if (!box) { if (!GLOBAL_FIT) GLOBAL_FIT = fitGlobal(); return { s: GLOBAL_FIT.scale, o: GLOBAL_FIT.offset }; }
+    if (!box) return IDENTITY;
     const s = [0, 1, 2].map(i => ((box.hi[i] - box.lo[i]) / 2) / f.r[i]);
     const o = [0, 1, 2].map(i => (box.lo[i] + box.hi[i]) / 2 - s[i] * f.c[i]);
     return { s, o };
@@ -187,6 +177,7 @@ const Geometry = (function () {
     const nP = 42, nA = 60, W = nA + 1;
     const dirs = sphereGrid(nP, nA);
     const c = spec.c, r = spec.r;
+    const rough = spec.rough === undefined ? 1 : spec.rough;
     const scale = (r[0] + r[1] + r[2]) / 3;
     const pos = new Float32Array(dirs.length * 3);
     const ao = new Float32Array(dirs.length);
@@ -196,7 +187,7 @@ const Geometry = (function () {
       let x = r[0] * d[0], y = r[1] * d[1], z = r[2] * d[2];
       const n = fbm((x + c[0]) * 0.085, (y + c[1]) * 0.085, (z + c[2]) * 0.085, 4, 2.15, 0.52);
       const fine = fbm((x + c[0]) * 0.26 + 11, (y + c[1]) * 0.26, (z + c[2]) * 0.26, 2, 2.0, 0.5);
-      const disp = n * scale * 0.17 + fine * scale * 0.05;
+      const disp = (n * scale * 0.17 + fine * scale * 0.05) * rough;
       const l = Math.hypot(x, y, z) || 1;
       x += x / l * disp; y += y / l * disp; z += z / l * disp;
       const o = i * 3;
@@ -222,49 +213,86 @@ const Geometry = (function () {
     return o;
   }
 
-  function resample(pts, rad, steps) {
-    const ext = [pts[0], ...pts, pts[pts.length - 1]];
-    const er = [rad[0], ...rad, rad[rad.length - 1]];
-    const path = [], rr = [];
-    const segs = pts.length - 1;
+  function resample(pts, rad, steps, prof) {
+    const n = pts.length;
+    const ext = [pts[0], ...pts, pts[n - 1]];
+    const er = [rad[0], ...rad, rad[n - 1]];
+    const ep = prof ? [prof[0], ...prof, prof[n - 1]] : null;
+    const path = [], rr = [], pp = [];
+    const segs = n - 1;
     for (let s = 0; s < segs; s++) {
       const per = Math.max(2, Math.round(steps / segs));
       for (let k = 0; k < per; k++) {
         const u = k / per;
         path.push(catmull(ext[s], ext[s + 1], ext[s + 2], ext[s + 3], u));
         rr.push(er[s + 1] + (er[s + 2] - er[s + 1]) * u);
+        if (ep) {
+          const a = ep[s + 1], b = ep[s + 2];
+          pp.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+        }
       }
     }
-    path.push(pts[pts.length - 1].slice());
-    rr.push(rad[rad.length - 1]);
-    return { path, rr };
+    path.push(pts[n - 1].slice());
+    rr.push(rad[n - 1]);
+    if (ep) pp.push(prof[n - 1].slice());
+    return { path, rr, pp: ep ? pp : null };
   }
 
+  /* Tracts and vessels are swept along a centreline.
+
+     Three things separate this from drawing a length of pipe. The
+     cross-section can be a ribbon rather than a circle and can change shape
+     along the run — the corpus callosum is a broad thin sheet at the body and
+     a thick roll at the genu, and a constant circle made every commissure
+     read as plumbing. The frame can be pinned to an axis (`up`) instead of
+     parallel-transported, so a sheet stays in the plane it belongs in rather
+     than slowly rolling over. And the surface carries a little noise, because
+     a mathematically exact tube is the one thing in the scene that never
+     occurs in tissue. */
   function buildTube(spec, side, t) {
     const flip = side === -1;
     const rad = spec.rad || spec.pts.map(() => 2);
     const cross = spec.cross || [1, 1];
-    const SIDES = 18;
-    const { path, rr } = resample(spec.pts, rad, Math.max(22, spec.pts.length * 11));
+    const rough = spec.rough === undefined ? 0.05 : spec.rough;
+    const SIDES = 24;
+    const { path, rr, pp } = resample(spec.pts, rad, Math.max(34, spec.pts.length * 14),
+                                      spec.profile);
 
     const tang = [];
     for (let i = 0; i < path.length; i++) {
       const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
       tang.push(nrm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]));
     }
-    let ref = Math.abs(tang[0][1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-    let n0 = nrm([
-      ref[1] * tang[0][2] - ref[2] * tang[0][1],
-      ref[2] * tang[0][0] - ref[0] * tang[0][2],
-      ref[0] * tang[0][1] - ref[1] * tang[0][0]
-    ]);
+    /* A pinned frame keeps a flat structure flat. Parallel transport is the
+       right default for a free curve, but on a sheet that doubles back — the
+       corpus callosum, the fornix — it rolls the ribbon a quarter turn by the
+       far end and the sheet ends up edge-on to the viewer. */
     const nv = [], bv = [];
-    for (let i = 0; i < path.length; i++) {
-      const tg = tang[i];
-      const d = n0[0] * tg[0] + n0[1] * tg[1] + n0[2] * tg[2];
-      const n = nrm([n0[0] - d * tg[0], n0[1] - d * tg[1], n0[2] - d * tg[2]]);
-      bv.push([tg[1] * n[2] - tg[2] * n[1], tg[2] * n[0] - tg[0] * n[2], tg[0] * n[1] - tg[1] * n[0]]);
-      nv.push(n); n0 = n;
+    if (spec.up) {
+      const u = nrm(spec.up);
+      for (let i = 0; i < path.length; i++) {
+        const tg = tang[i];
+        const d = u[0] * tg[0] + u[1] * tg[1] + u[2] * tg[2];
+        let n = [u[0] - d * tg[0], u[1] - d * tg[1], u[2] - d * tg[2]];
+        if (n[0] * n[0] + n[1] * n[1] + n[2] * n[2] < 1e-6) n = nv[i - 1] || [0, 1, 0];
+        n = nrm(n);
+        bv.push([tg[1] * n[2] - tg[2] * n[1], tg[2] * n[0] - tg[0] * n[2], tg[0] * n[1] - tg[1] * n[0]]);
+        nv.push(n);
+      }
+    } else {
+      const ref = Math.abs(tang[0][1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+      let n0 = nrm([
+        ref[1] * tang[0][2] - ref[2] * tang[0][1],
+        ref[2] * tang[0][0] - ref[0] * tang[0][2],
+        ref[0] * tang[0][1] - ref[1] * tang[0][0]
+      ]);
+      for (let i = 0; i < path.length; i++) {
+        const tg = tang[i];
+        const d = n0[0] * tg[0] + n0[1] * tg[1] + n0[2] * tg[2];
+        const n = nrm([n0[0] - d * tg[0], n0[1] - d * tg[1], n0[2] - d * tg[2]]);
+        bv.push([tg[1] * n[2] - tg[2] * n[1], tg[2] * n[0] - tg[0] * n[2], tg[0] * n[1] - tg[1] * n[0]]);
+        nv.push(n); n0 = n;
+      }
     }
 
     const pos = [], ao = [], idx = [];
@@ -272,28 +300,53 @@ const Geometry = (function () {
       const wx = applyX(x, t, 0);
       pos.push(flip ? -wx : wx, applyX(y, t, 1), applyX(z, t, 2)); ao.push(a);
     };
-    for (let i = 0; i < path.length; i++) {
-      const c = path[i], n = nv[i], b = bv[i], r = rr[i];
+    /* Rings are laid down with a hemispherical shoulder at each end, so a
+       tract or a vessel stops in a rounded stump rather than a machined disc.
+       `k` scales the whole section; the caps ride the same ring loop. */
+    const CAP = [0.34, 0.66, 0.88, 0.985];
+    const rings = [];
+    for (const k of CAP) rings.push({ i: 0, k, push: -Math.sqrt(Math.max(0, 1 - k * k)) });
+    for (let i = 0; i < path.length; i++) rings.push({ i, k: 1, push: 0 });
+    for (let n = CAP.length - 1; n >= 0; n--) {
+      const k = CAP[n];
+      rings.push({ i: path.length - 1, k, push: Math.sqrt(Math.max(0, 1 - k * k)) });
+    }
+
+    for (const R of rings) {
+      const c = path[R.i], n = nv[R.i], b = bv[R.i], tg = tang[R.i];
+      const r = rr[R.i], pf = pp ? pp[R.i] : cross;
+      const ox = c[0] + tg[0] * r * R.push, oy = c[1] + tg[1] * r * R.push, oz = c[2] + tg[2] * r * R.push;
       for (let j = 0; j <= SIDES; j++) {
         const th = 2 * Math.PI * j / SIDES;
-        const ca = Math.cos(th) * r * cross[0], sa = Math.sin(th) * r * cross[1];
-        put(c[0] + n[0] * ca + b[0] * sa, c[1] + n[1] * ca + b[1] * sa, c[2] + n[2] * ca + b[2] * sa,
-            0.62 + 0.20 * Math.cos(th));
+        let ca = Math.cos(th) * r * pf[0] * R.k, sa = Math.sin(th) * r * pf[1] * R.k;
+        let x = ox + n[0] * ca + b[0] * sa, y = oy + n[1] * ca + b[1] * sa, z = oz + n[2] * ca + b[2] * sa;
+        if (rough > 0) {
+          const d = fbm(x * 0.34, y * 0.34, z * 0.34, 3, 2.1, 0.5) * r * rough;
+          const l = Math.hypot(x - ox, y - oy, z - oz) || 1;
+          x += (x - ox) / l * d; y += (y - oy) / l * d; z += (z - oz) / l * d;
+        }
+        put(x, y, z, clamp(0.60 + 0.22 * Math.cos(th) + 0.12 * (R.k - 1), 0.2, 1));
       }
     }
     const W = SIDES + 1;
-    for (let i = 0; i < path.length - 1; i++) for (let j = 0; j < SIDES; j++) {
+    for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < SIDES; j++) {
       const a = i * W + j, b = i * W + j + 1, c = (i + 1) * W + j + 1, d = (i + 1) * W + j;
       idx.push(a, b, c, a, c, d);
     }
-    const capA = pos.length / 3; put(path[0][0], path[0][1], path[0][2], 0.5);
-    const capB = pos.length / 3;
-    const last = path[path.length - 1]; put(last[0], last[1], last[2], 0.5);
-    for (let j = 0; j < SIDES; j++) {
-      idx.push(capA, j + 1, j);
-      const base = (path.length - 1) * W;
-      idx.push(capB, base + j, base + j + 1);
-    }
+    // poles close the two shoulders
+    const r0 = rings[0], rl = rings[rings.length - 1];
+    const pole = (R, first) => {
+      const c = path[R.i], tg = tang[R.i], r = rr[R.i];
+      const s = first ? -1 : 1;
+      const v = pos.length / 3;
+      put(c[0] + tg[0] * r * s, c[1] + tg[1] * r * s, c[2] + tg[2] * r * s, 0.5);
+      const base = first ? 0 : (rings.length - 1) * W;
+      for (let j = 0; j < SIDES; j++) {
+        if (first) idx.push(v, base + j + 1, base + j);
+        else idx.push(v, base + j, base + j + 1);
+      }
+    };
+    pole(r0, true); pole(rl, false);
     return finish(pos, ao, idx, flip);
   }
 
@@ -330,7 +383,9 @@ const Geometry = (function () {
   function stats() {
     let v = 0, t = 0;
     for (const r of ATLAS_INDEX) { v += r.n; t += r.f; }
-    return { meshes: ATLAS_INDEX.length, verts: v, tris: t, fit: GLOBAL_FIT };
+    let d = 0;
+    for (const r of ATLAS_INDEX) if (r.k.charCodeAt(0) === 64) d++;   // '@' = derived
+    return { meshes: ATLAS_INDEX.length, verts: v, tris: t, derived: d };
   }
 
   return { build, stats, frameBox };

@@ -46,7 +46,7 @@ Keys: `←→↑↓` orbit · `+ −` detail · `[ ]` separation · `l` labels �
 
 ## Where the geometry comes from
 
-Two sources, and the card tells you which you are looking at.
+Three sources, and the card tells you which you are looking at.
 
 **Measured** — 108 structures, 199 meshes. The Allen Human Reference Atlas
 (Ding et al. 2016, doi:10.1002/cne.24080), obtained through BrainGlobe's
@@ -90,6 +90,64 @@ least-squares similarity fitted across every landmark box in `FRAMES`. They are
 approximations of position and extent, marked as such on every card. Do not
 measure off them.
 
+**Derived** — 23 nuclei, 43 meshes. The 500 µm segmentation resolves the thalamus, the
+hypothalamus, the amygdala and the deep cerebellar nuclei as single solids,
+but their internal nuclei are exactly what a trainee needs. Drawing those as
+free-floating ellipsoids beside the parent, which is what this atlas did
+before, was both ugly and wrong: the parts did not add up to the whole, so
+raising the detail level replaced a real structure with a scattering of beans.
+
+Instead each parent's own measured volume is divided up. `PARCELS` in
+`tools/build_meshes.py` places seeds in the parent's normalised frame — `u`
+medial to lateral, `v` inferior to superior, `w` posterior to anterior — and
+the volume is split by a **weighted (power) Voronoi diagram**, so every voxel
+of the real structure belongs to exactly one nucleus and the pieces reassemble
+into the measured envelope. The weight is what lets a large nucleus such as
+the pulvinar hold a large share without being placed off-centre. The thalamic
+reticular nucleus is not a blob and cannot be seeded: it is taken as the rind
+within 0.95 mm of the lateral surface, which is what it is.
+
+Each cell is closed morphologically before surfacing — a one-voxel neck turns
+into a non-manifold edge under marching cubes, the manifold cleanup then
+deletes it, and the nucleus ends up with a hole — then marched, Taubin
+smoothed, decimated and AO-baked like everything else. Ambient occlusion for
+these is baked against their **siblings only**: against the whole specimen
+they sit inside the parent envelope and come out uniformly black.
+
+So the envelope, the volume and the topological order of the nuclei are
+measured; the boundary between one nucleus and the next is schematic. A power
+diagram is not a cytoarchitectonic border. The card says so.
+
+Seed topology follows Netter's *Atlas of Neuroscience* 4e — 3.19 thalamic
+nuclei, 16.2–16.3 hypothalamus, 4.4 cerebellum internal features.
+
+## Vasculature
+
+A third overlay root beside the ventricles, off by default, toggled by
+**Vessels**. Both circulations of the circle of Willis (ICA, MCA with its
+lenticulostriate perforators, ACA, ACoA, PCoA, anterior choroidal; vertebral,
+PICA, basilar, AICA, SCA, PCA) and the dural sinuses and deep veins (superior
+and inferior sagittal, straight, transverse, sigmoid, confluence, vein of
+Galen, internal cerebral veins, basal vein of Rosenthal).
+
+These are schematic solids, but they are not free-hand. Each centreline was
+laid on a surface **measured off this specimen**: the basilar 2 mm proud of
+the ventral pons at `x = 0` (whose surface runs `z = +1.3` at `y = -46` rising
+to `z = +6.9` at `y = -28`), the middle cerebral over the insula (whose
+lateral face reaches `x = 45` between `z = 10` and `z = 30`), the superior
+sagittal sinus 3 mm above the superior midline envelope (`y = +79` at `z = 0`
+falling to `y = +29` at `z = -78`), the transverse sinuses along the
+cerebrum–cerebellum junction. Calibre follows adult means. Anatomy after
+Netter 7.5–7.12 (arterial) and 7.27–7.29 (venous).
+
+What it is not is anyone's angiogram. Branch points, calibre and the
+completeness of the circle vary enormously between people, and roughly half of
+circles of Willis are incomplete.
+
+Vessels do **not** move with the separation slider. Their whole use is as a
+fixed frame of reference: a nucleus 8 mm from the basilar is only 8 mm from
+the basilar if the basilar has not moved too.
+
 ## How it is shaded
 
 Not a render — a plate. Anatomical illustration gets its look from flat,
@@ -119,7 +177,7 @@ lightness shift derived from their position among their siblings.
 LOD follows the ontology, not the camera. A node draws its own geometry unless
 the requested detail level is deeper than that node sits *and* there is
 something below it to descend into — so the thalamus is one egg at levels I–II
-and eleven nuclei at III, while the cortex is grouped into lobes at II and
+and ten nuclei carved out of its own volume at III, while the cortex is grouped into lobes at II and
 split into gyri at III without any geometry being rebuilt. Coarse levels are
 just a regrouping of the same meshes, which is why the Detail slider is
 instant.
@@ -160,10 +218,6 @@ real care, and getting either wrong was plainly visible on the cut faces:
 The build reports how many meshes came out with no boundary edges — it should
 say 199/199.
 
-**Triangulation** overlays the mesh tessellation as hairlines. With a section
-running it covers what the plane crosses; without one it covers the selected
-region, so it never tries to wireframe a third of a million triangles at once.
-
 ## Selecting
 
 A region can be picked three ways, resolved in this order: the **dot at the end
@@ -181,22 +235,128 @@ screen, which is why picking used to feel unreliable after changing levels.
 
 ## Separation
 
-The separation vector is resolved **per side**, not per structure. A bilateral
-structure's two halves average to the midline, so a structure-level direction
-has no lateral component and the brain only ever opened up, down, forward and
-back. Each side now carries its own vector with a guaranteed lateral term, so
-the hemispheres part; genuinely midline structures keep moving in the sagittal
-plane, which is correct for them.
+Three things keep the explosion even and stable.
+
+**Per side, not per structure.** A bilateral structure's two halves average to
+the midline, so a structure-level direction has no lateral component and the
+brain would only ever open up, down, forward and back. Each side carries its
+own vector with a guaranteed lateral floor, so the hemispheres part; genuinely
+midline structures keep moving in the sagittal plane, which is correct.
+
+**Parent-relative, in normalised extents.** The brain is about 170 mm front to
+back, 140 across and 115 tall, so a raw outward vector parts it mostly along
+its longest axis. Each component is divided by the half-extent of its own axis
+first, and the direction is taken from the *parent group's* centre rather than
+the brain's — measured from the brain's centre, every level of a
+left-hemisphere chain repeats the same large lateral offset and the
+displacements add into a fan that is almost purely sideways. Parent-relative,
+the hemispheres part laterally once, and below that the frontal lobe goes
+forward, the occipital back, the parietal up and the temporal down.
+
+**A measured per-axis gain.** Parting the hemispheres is unavoidably sideways
+and is the largest single displacement in the stack, so `balanceSpread()`
+measures what the stacks actually produce along each axis at boot and scales
+them to match. Driving the slider to 100 % now opens the specimen to
+392 × 425 × 412 mm; before these three it was 697 × 564 × 447 mm, with a mean
+displacement of 189 mm laterally against 60 and 47.
+
+The gain is measured once, from the full hierarchy rather than from whatever
+detail level happens to be showing — a gain that changed with the level would
+shift an already separated brain every time the detail moved, which is exactly
+what the cumulative stack exists to prevent.
 
 ## Labels
 
-Labels are **ranged down the two margins** of the plate and joined to the
-anatomy by long hairline leaders, the way an anatomical figure sets them. Each
-column runs only as far as the chrome allows — anything overlapping it
-horizontally clips its top or bottom — and thins its ranks when the panels
-squeeze the plate, since a column that fits vertically can still bury the
-specimen if there is no width to spare. Overflow spills into the opposite
-margin before anything is dropped.
+Labels sit **as near their own structure as the crowding allows**, in whatever
+direction there is room, joined by a short hairline leader — the way a plate
+sets them, rather than in strict columns.
+
+Strict left/right margins read well on an outline but fall apart once the
+specimen fills the frame: every name ends up ranged down two edges with rails
+running the width of the plate, and anything in the middle of the view is
+never named at all. Placement is a greedy solver over a coarse occupancy grid
+instead. Furniture (panels, top bar, controls, the card, ruler annotations) is
+marked hard-blocked; the specimen is marked as soft "ink" from one disc per
+structure at its projected size, which is free because the numbers are already
+computed for the size test. Each label then tries a fan of sixteen directions
+across nine rings, cheapest first:
+
+    cost = 0.85 · distance + 115 · fraction over anatomy + 900 · leader crossing text
+
+Sitting on the specimen costs about a hundred pixels of leader. Any more and
+deep structures go hunting for clear background right across the plate,
+trailing a rail behind them; any less and the names pile onto the brightest
+part of the figure. Holding last frame's position gets a 0.55 discount, which
+is what stops the field twitching as the view turns. The first position that
+collides with nothing already placed wins; a label with no free position is
+dropped rather than stacked, and the plate holds at most one label per
+34 000 px² however much empty background there is.
+
+When the anatomy fills the frame every cell is inked, the ink term goes flat,
+and placement falls back to shortest-leader — which is the right answer there
+anyway.
+
+**Which names get placed at all.** The plate holds only so many, so the order
+matters: what sits in the middle of the frame is named first, and therefore
+named at all. Size still counts but is capped — a structure can be enormous
+and half off the edge, and a name at the edge of the plate is not what you
+turned the view to read. Measured on a separated level-IV view, the structures
+that got labelled averaged 0.38 of the way from frame centre to corner; the
+ones that lost out averaged 0.57.
+
+**Elbow room.** Collision-free is not the same as legible: a name can clear
+every neighbour by a pixel and still be shoulder to shoulder with three of
+them. Each trial position also scans a 22 px band around itself and counts how
+much of it is already spoken for, which is what buys a label the trip across
+to the open side of its own structure rather than wedging it into the busy
+side. Every candidate's anchor is marked before anything is placed, so the
+first label out already knows which side the other names are coming from.
+On the same view the closest two label boxes sat 23 px apart, median 41 px.
+
+## What gets a label at all
+
+Nothing hidden behind something else is named. Three approaches were tried:
+
+- **A ray per label.** Exact, and it costs a full triangle walk — three.js
+  ships no BVH, so at half a million triangles that was **6 ms for one name**.
+  A budget of sixteen rays a frame meant most verdicts were several frames
+  stale, and the escape hatch covering the stale ones scaled with the
+  structure's own radius, so a unit as large as the white matter was
+  permanently exempt. That is what kept naming the limbic lobe and the
+  commissures through the back of the occipital lobe.
+- **Bounding spheres.** Fast, and useless on a gyrus: the sphere that covers
+  its length is mostly air, and a chain of smaller ones sitting on its surface
+  straddles the neighbours it touches, so every structure reported itself
+  blocked by the one beside it.
+- **A depth pre-pass**, which is what it does now. The scene renders once more
+  at a sixth scale with depth packed into RGBA, and each anchor compares its
+  own distance against what the buffer holds. Exact for concave and thin
+  geometry alike, one small vertex-bound pass, and it scales with the number
+  of labels rather than the number of triangles.
+
+Three details the pass depends on. The target clears to **white**, the only
+colour that unpacks to exactly 1 — the page's own clear is transparent black,
+which unpacks to zero, the *nearest* possible depth, so every empty pixel
+claimed something was pressed against the lens. Comparison is in linear
+millimetres with a **slope-scaled bias**, the same trick a shadow map uses for
+the same reason: a surface seen edge-on changes depth by centimetres across
+one pixel, and a fixed tolerance either lets buried structures through or
+culls the visible face of the cerebellum. And an **empty pixel counts as
+hidden** — anything you can see drew itself into the buffer, so an anchor over
+background missed the specimen rather than being at a silhouette.
+
+Ventricles and a ghosted cortex are excluded from the pass. They are drawn
+see-through precisely so you can read what is behind them, and a label for
+what is behind them should survive.
+
+Measured on a posterior-oblique view at level II: 14 of 22 units correctly
+hidden — insula, limbic lobe, basal nuclei, amygdala, thalamus, hypothalamus,
+epithalamus, subthalamus, pituitary, midbrain, pons, medulla, vermis and the
+commissures — with the four lobes and the cerebellum correctly named. The
+limit is the cortical ribbon: it is 2–4 mm thick and a sixth-scale pixel spans
+more than that, so a structure whose nearest surface sits a millimetre or two
+under a visible one may still be named. The deep cerebellar nuclei are the
+standing example.
 
 A leader ends **on the surface** of the structure, found by casting at its
 centre and taking the near face. The centre is the *target*, not the endpoint:
@@ -244,6 +404,27 @@ gentle ramp only halved the competition and was not enough to notice. The
 default reach is 220 px because neighbouring structures project roughly
 100–200 px apart at ordinary zoom; set it to zero to switch it off.
 
+## Performance
+
+`window.__atlas.COST` carries a rolling millisecond cost of the two halves of
+each frame, kept separate from wall-clock frame rate: a tab that is not being
+composited still runs the loop, just slowly, and the number worth tuning is
+how long the work takes rather than how often it is asked for.
+
+At level IV with the vessels on, 279 visible meshes and the view turning:
+**render 3.2 ms, labels 8.7 ms**, the latter on alternate frames — about
+7.5 ms of work per frame against a 16.7 ms budget. Before the depth pre-pass
+replaced the raycasts the occlusion test alone cost **99 ms per layout** and
+the page ran at 16 fps.
+
+Three things buy that. Labels lay out on alternate frames and ease into
+position in between. The depth buffer refreshes on every second layout rather
+than every one, since occlusion changes slowly and the verdicts carry
+hysteresis. And the leader's landing point comes from a fourteen-direction
+extreme-point table built once at load, so finding the surface facing the
+camera is fourteen dot products rather than a quarter of a million triangle
+tests.
+
 ## Touch
 
 Everything works under a finger, but flying and free-look need keys, so
@@ -266,6 +447,21 @@ Measurements are taken from a single instance, not from a mirrored pair —
 averaging the two sides would put every bilateral structure on the midline and
 double its width.
 
+Selecting a region also lists its **nearest landmarks**: closest approach to
+the named arteries and sinuses, the commissures a stereotactic frame is set
+from, and the ventricles. Distance to the midline tells you where a structure
+is on a diagram; it does not tell you what you would be working next to.
+These are surface-to-surface distances measured off the built geometry,
+nearest point to nearest point, in the assembled specimen — the separation
+slider does not move the answer, because the answer is about the intact brain.
+The direction is named from the dominant component, so the readout is "0.4 cm
+below the posterior cerebral artery" rather than a bare number.
+
+The uncus, for instance, comes out 0.1 cm from the internal carotid and 0.4 cm
+below the posterior cerebral — which is the relationship that matters in uncal
+herniation. Deep grey structures carry the 500 µm grain of the segmentation,
+and the card says so.
+
 ## Reference text
 
 Function, connections and clinical notes follow Netter's *Atlas of
@@ -282,7 +478,8 @@ css/atlas.css         the whole visual system
 js/data.js            hierarchy, geometry bindings, reference text, pathways
 js/atlas-meshes.js    generated — mesh payload, do not edit
 js/geometry.js        payload unpacking, schematic solids, frame registration
-js/app.js             scene, LOD resolution, separation, labels, rulers, UI
+js/app.js             scene, LOD resolution, separation, depth pre-pass,
+                      labels, rulers, landmark distances, UI
 tools/build_meshes.py offline preprocessing; re-run only on an atlas update
 serve.py              optional static server
 ```
@@ -312,11 +509,32 @@ not reproduced from them.
   measured Brodmann-level cortical parcellation, so functional areas (M1, V1,
   Broca's area, the fusiform face area) are described within the gyrus that
   carries them rather than drawn as separate regions.
-- Schematic structures are positioned, not measured.
+- Schematic structures are positioned, not measured. They are expressed in
+  true millimetres in the specimen's own frame and taken as they stand; there
+  is no fitted global transform, because the fitted one was wrong (its
+  landmark half-extents were hand estimates that disagreed with the measured
+  boxes, so it came out at about 1.4× and pushed the genu of the corpus
+  callosum 66 mm in front of the anterior commissure, nearly at the frontal
+  pole). Anything out of place is now a wrong coordinate rather than a wrong
+  fit, which is a fault you can see and correct.
+- Derived nuclei have measured envelopes and schematic internal boundaries.
+  A power diagram is not a cytoarchitectonic border.
+- Vessel calibre and branch points are adult means, not a patient's anatomy.
+- Two hypothalamic nuclei — arcuate and mammillary — remain schematic solids.
+  The Allen `HTH` label is a 13 × 12 × 4 mm sliver that does not include the
+  mammillary bodies at all, so carving them out of it would have been worse
+  than placing them.
 - The payload is base64 rather than Draco- or meshopt-compressed glTF. At 199
   meshes that trade buys freedom from a wasm decoder and from any fetch, which
   is what lets the page run straight off the filesystem; at a few thousand
   meshes it would not be the right call.
+- Occlusion resolves to about 2 mm. A structure lying just under a visible
+  surface can still be named; a quarter-scale depth pass would halve that and
+  cost nearly twice as much, for detail the 500 µm source does not carry.
+- The cerebral white matter is drawn as its tracts, not as an envelope. The
+  Allen `FWM` label is the whole hemispheric white matter and renders as a
+  featureless mass that hides whatever you were looking for the moment the
+  regions are pulled apart.
 - Cap geometry is drawn with the stencil buffer rather than generated as
   triangles, which is exact for closed meshes but shows nothing for any mesh
   the repair pass failed to close. The build reports its watertight count.
