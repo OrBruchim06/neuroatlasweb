@@ -2230,7 +2230,11 @@ function runSearch(q) {
     if (!hasGeoBelow(n)) continue;
     const hay = (n.name + ' ' + (n.latin || '')).toLowerCase();
     const i = hay.indexOf(q);
-    if (i >= 0) hits.push({ n, score: i + (n.name.toLowerCase().startsWith(q) ? -20 : 0) + n.depth * 0.4 });
+    if (i >= 0) { hits.push({ n, score: i + (n.name.toLowerCase().startsWith(q) ? -20 : 0) + n.depth * 0.4 }); continue; }
+    /* Eponyms and lay names (Broca, Wernicke, blue spot) live in the plate text
+       rather than the structure's own name. Rank them after every name match. */
+    const j = q.length > 2 ? [n.fn, n.loc, n.clin].findIndex(t => t && t.toLowerCase().includes(q)) : -1;
+    if (j >= 0) hits.push({ n, score: 1000 + j * 100 + n.depth * 0.4 });
   }
   hits.sort((a, b) => a.score - b.score);
   res.innerHTML = hits.slice(0, 9).map(h =>
@@ -2339,9 +2343,17 @@ function wire() {
   wirePadButtons();
   $('#panel-toggle').onclick = () => {
     const hidden = document.body.classList.toggle('is-panel-hidden');
-    if (!hidden) renderIndex();
+    if (!hidden) {
+      renderIndex();
+      if (matchMedia('(max-width:820px)').matches) document.body.classList.add('is-controls-hidden');
+    }
     $('#panel-toggle').setAttribute('aria-label', hidden ? 'Show index and pathways' : 'Hide index and pathways');
   };
+  /* On a phone the rail would cover the specimen, so start with it folded away. */
+  if (matchMedia('(max-width:820px)').matches) {
+    document.body.classList.add('is-controls-hidden');
+    $('#controls-toggle').setAttribute('aria-label', 'Show controls');
+  }
   $('#controls-toggle').onclick = () => {
     const hidden = document.body.classList.toggle('is-controls-hidden');
     $('#controls-toggle').setAttribute('aria-label', hidden ? 'Show controls' : 'Hide controls');

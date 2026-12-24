@@ -1032,7 +1032,7 @@ const NODES = [
   conn:'Spinocerebellar tracts in; interposed nuclei to the red nucleus out.',
   clin:'Damage produces limb ataxia and intention tremor.',
   plate:'Plate 6 · Cerebellum' },
-{ id:'cb-lateral', name:'Lateral hemisphere', latin:'Hemispherium cerebelli laterale', parent:'cerebellum', mesh:'CBL',
+{ id:'cb-lateral', name:'Lateral cerebellar hemisphere', latin:'Hemispherium cerebelli laterale', parent:'cerebellum', mesh:'CBL',
   fn:'The cerebrocerebellum, and by far the largest part in humans. Coordinates skilled limb movement and contributes to timing, language and cognition.',
   conn:'Corticopontocerebellar input through the middle peduncle; dentate nucleus out.',
   clin:'Damage causes the cerebellar cognitive affective syndrome as well as limb ataxia. Its lower tonsillar surface is what herniates through the foramen magnum and compresses the medulla.',
