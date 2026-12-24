@@ -680,6 +680,9 @@ body.is-selected #focus-bar{opacity:1;transform:translate(-50%,0);pointer-events
 }
 #details-btn:hover{background:rgba(239,231,214,.2);color:#fff}
 
+.more-link{color:var(--paper-dim);font-size:12px;letter-spacing:.04em;text-decoration:none;white-space:nowrap;margin-left:16px;padding:8px 0;pointer-events:auto}
+.more-link:hover{color:var(--paper)}
+
 /* ── phones: one job per edge ──────────────────────────────────────────────
    Title, search and zoom stack at the top; Index and Controls sit in the
    bottom corners; the control rail opens upward from the bottom as a sheet.
@@ -687,7 +690,8 @@ body.is-selected #focus-bar{opacity:1;transform:translate(-50%,0);pointer-events
 @media (max-width:820px){
   .topbar{flex-wrap:wrap;gap:8px 12px;padding:10px var(--pad) 12px}
   .brand-text b{font-size:14px;white-space:nowrap}
-  .topright{width:100%;margin-left:0;gap:8px}
+  .topright{width:100%;margin-left:0;gap:8px;order:3}
+  .more-link{margin-left:auto}
   .topright .search-wrap{flex:1;width:auto;min-width:0}
   #search{font-size:16px;padding:7px 10px;text-overflow:ellipsis} /* 16px stops iOS zooming the page on focus */
   .zoom{padding:6px 9px;flex:none}
