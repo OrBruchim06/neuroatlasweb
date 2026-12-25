@@ -16,7 +16,7 @@ small{display:block;margin-top:20px;color:var(--dim);font-size:14.5px;line-heigh
 .guide h2{scroll-margin-top:16px}
 .guide ul{padding-left:20px}.guide li{margin:10px 0}
 .toc{columns:2;column-gap:32px;padding-left:24px;margin-bottom:28px;font:16px/1.4 var(--display)}
-.toc li{margin:0;break-inside:avoid}.toc a{color:var(--paper);display:inline-block;padding:8px 0;text-underline-offset:3px}
+.toc li{margin:0;break-inside:avoid}.toc a{color:var(--paper);display:block;padding:8px 0;text-underline-offset:3px}
 .lead{margin-bottom:24px}
 table{width:100%;border-collapse:collapse;font-size:16.5px;line-height:1.4;margin:6px 0 20px}
 th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule)}
