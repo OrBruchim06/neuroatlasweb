@@ -7,7 +7,7 @@ off the atlas rather than asserted.
 
 ## Running it
 
-Open `index.html` directly — the mesh payload is embedded, so there is no
+Open `atlas.html` directly — the mesh payload is embedded, so there is no
 fetch and no server requirement. If you prefer a server:
 
 ```bash
@@ -473,7 +473,8 @@ volume. The **"How a lesion here declares itself"** notes follow Berkowitz,
 ## Files
 
 ```
-index.html            page structure
+atlas.html            atlas page structure
+index.html            resume landing page
 css/atlas.css         the whole visual system
 js/data.js            hierarchy, geometry bindings, reference text, pathways
 js/atlas-meshes.js    generated — mesh payload, do not edit
