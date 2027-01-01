@@ -7,10 +7,10 @@ window.Viewer = class {
     this.fig = fig; this.canvas = fig.querySelector('canvas'); this.g = this.canvas.getContext('2d');
     this.M = M; this.yaw = M.yaw; this.pitch = M.pitch; this.vy = this.vp = 0; this.q = 1; this.cost = 0; this.raf = 0; this.turning = false;
     this.ss = 1.5;
-    const count = M.parts.reduce((s, p) => s + (p.m ? 2 : 1), 0);
-    this.proxies = Array.from({ length: count }, (_, i) => {
+    /* parts named ~like this only appear in a scene's story, so they are not built */
+    this.proxies = M.parts.flatMap(p => p.m ? [p.n, p.n] : [p.n]).map((n, i) => {
       const el = document.createElement('i');
-      el.className = 'p3'; el.viewer = this; el.part = i;
+      el.className = n[0] === '~' ? '' : 'p3'; el.viewer = this; el.part = i;
       fig.append(el);
       return el;
     });
@@ -61,7 +61,7 @@ window.Viewer = class {
       return Uint32Array.from({ length: 256 }, (_, i) => { const [r, g, b] = k.map(q => Math.min(255, Math.round(q * i / 200))); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; });
     });
     return { name: p.m ? (m > 0 ? 'Left ' : 'Right ') + p.n.toLowerCase() : p.n, v, n, faces, walls, tones, lo, hi, text: p.t || [],
-      mid: lo.map((a, d) => (a + hi[d]) / 2), s: new Float32Array(n * 3), off: null, axis: 0, ang: 0, giz: null, glow: 0 };
+      mid: lo.map((a, d) => (a + hi[d]) / 2), s: new Float32Array(n * 3), off: null, axis: 0, ang: 0, giz: null, glow: 0, hide: p.n[0] === '~' };
   }
   /* corners share their light with the faces around them, except across sharp edges */
   smooth(parts) {
@@ -150,6 +150,7 @@ window.Viewer = class {
     const L = [lf * ca - lr * sa, lf * sa + lr * ca, lu * ce + ld * se];
     const ghosts = [];
     for (let i = 0; i < this.parts.length; i++) {
+      if (this.parts[i].hide) continue;
       const p = this.parts[i], v = p.v, s = p.s, o = p.off, wait = this.proxies[i].classList.contains('todo'), z1 = wait ? 1 : R;
       const c = Math.cos(p.ang), q = Math.sin(p.ang), A = p.axis, B = (A + 1) % 3, C = (A + 2) % 3, m = p.mid, r = [0, 0, 0];
       for (let j = 0; j < v.length; j += 3) {
@@ -178,6 +179,7 @@ window.Viewer = class {
     for (const p of this.parts) if (!p.off && !ghosts.includes(p)) for (const t of p.text) this.paintText(t, R);
     for (let i = 0; i < this.parts.length; i++) if (this.parts[i].giz) this.gizmo(i);
     if (!M.scene) this.compass(ink);
+    if (this.tags) this.names();
     if (still) return;
     /* drop detail if this computer finds it heavy */
     this.cost = this.cost * .9 + Math.min(40, performance.now() - t0) * .1;
@@ -292,6 +294,27 @@ window.Viewer = class {
     this.light = true; this.cost = 0;
     /* same objects, so a part being moved right now carries on */
     this.set(this.M.low).forEach((p, i) => { const { off, axis, ang, giz, glow, mid } = this.parts[i]; Object.assign(this.parts[i], p, { off, axis, ang, giz, glow, mid }); });
+  }
+  /* back to the finished model after a story */
+  reset() {
+    this.tags = null;
+    if (this.ready) for (const p of this.ready) { p.off = null; p.glow = 0; p.hide = p.name[0] === '~'; }
+  }
+  /* names of parts, each tied to its part with a line */
+  names() {
+    const g = this.g, small = this.w < 420;
+    g.font = `bold ${small ? 13 : 16}px "Times New Roman",Times,serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const t of this.tags) {
+      if (!t) continue;
+      const p = this.parts.find(p => p.name === t.p), o = p.off || [0, 0, 0], q = this.k / 29, [x, y] = this.spot(...(t.at || p.mid).map((m, d) => m + o[d]));
+      const w = g.measureText(t.text).width + 18, h = small ? 20 : 26;
+      const X = Math.max(w / 2 + 4, Math.min(this.w - w / 2 - 8, x + t.x * q)), Y = Math.max(h / 2 + 2, Math.min(this.h - h / 2 - 2, y + t.y * q));
+      this.line([x, y], [X, Y], '#fff', 1.5, .8);
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill();
+      g.fillStyle = '#f3eef9'; g.beginPath(); g.roundRect(X - w / 2, Y - h / 2, w, h, 8); g.fill();
+      g.fillStyle = '#1f1430'; g.fillText(t.text, X, Y + .5);
+    }
+    g.textAlign = 'start'; g.textBaseline = 'alphabetic';
   }
   ask() { if (!this.raf) this.raf = requestAnimationFrame(() => this.draw()); }
   rest(i) { const p = this.parts[i]; p.off = p.giz = null; p.ang = p.glow = 0; this.ask(); }

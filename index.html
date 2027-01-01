@@ -197,12 +197,22 @@ section>header{align-items:center}
   #contact .scene{width:84%;top:41%;mask-image:none}
   #clinical .body>*{max-width:48%}#clinical .scene{width:56%}
   .deck .hours{padding-top:12px;gap:16px}.deck .hours b{font-size:clamp(44px,4.6vw,66px)}
-  #skills{--o:.34}#skills .scene{width:100%;top:auto;height:78%;mask-image:none}
+  #skills .skills{columns:2;column-gap:28px;padding-top:6px}#skills .skills>div{margin-bottom:10px}#skills .skills li{padding:1.5px 0;font-size:16px;line-height:1.35}#skills .skills h3{font-size:19px;margin-bottom:2px}#skills .body>*{max-width:57%}#skills .scene{width:47%;mask-image:linear-gradient(90deg,transparent 4%,#000 16%)}
 }
 @media(max-width:899px){
   .deck .scene{--o:.3;width:100%;top:auto;height:56%;mask-image:linear-gradient(transparent,#000 35%)}
   .deck #contact .scene{--o:1}
+  /* these two explain something, so on a phone they get their own space above the text */
+  .deck .scene.told{--o:1;top:74px;bottom:auto;height:270px;mask-image:none}
+  #research .body,#skills .body{margin-top:272px}
+  .deck .told .tale{left:16px;right:16px;bottom:2px;font-size:15px}.told canvas{height:calc(100% - 46px)}
 }
+
+.tale{display:none}
+.deck .tale{display:block;list-style:none;margin:0;padding:0;position:absolute;left:15%;right:30px;bottom:20px;height:2.7em;font-size:18px;line-height:1.35;text-align:center;opacity:0;transition:opacity .4s}
+.deck .tale.on{opacity:1}
+.tale li{position:absolute;inset:0;opacity:0;transition:opacity .35s}.tale li.on{opacity:1}
+@media(min-width:900px){.told canvas{height:calc(100% - 78px)}}
 
 /* the swarm never takes a click */
 #swarm{position:fixed;inset:0;z-index:20;pointer-events:none;overflow:clip}
@@ -285,7 +295,7 @@ html:not(.motion) *{transition:none!important}
 </section>
 
 <section id="research" class="card" style="--c:var(--motor)">
-  <figure class="scene" data-model="rig" aria-hidden="true"><canvas></canvas></figure>
+  <figure class="scene told" data-model="knock" aria-hidden="true"><canvas></canvas><ol class="tale"><li>The gene is on. RNA polymerase copies it into RNA.</li><li>A guide RNA leads dCas9 to the matching spot on the DNA.</li><li>dCas9-KRAB blocks the gene, so far less RNA is made. The DNA is never cut.</li></ol></figure>
   <header class="pad"><h2>Research</h2><svg class="kit" viewBox="0 0 220 72" role="img" aria-label="A pipette over a strip of PCR tubes" fill="none" stroke="#1f1430" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g class="part"><path d="M58 36h152" /><path d="M62 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M63.5 50h15l-5 14.500h-5z" fill="#62c4a3" stroke="none"/><path d="M86 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M87.5 50h15l-5 14.500h-5z" fill="#b592ea" stroke="none"/><path d="M110 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M111.5 50h15l-5 14.500h-5z" fill="#74aaf0" stroke="none"/></g><g class="part"><path d="M134 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M135.5 50h15l-5 14.500h-5z" fill="#f58a68" stroke="none"/><path d="M158 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M159.5 50h15l-5 14.500h-5z" fill="#f0708a" stroke="none"/><path d="M182 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M183.5 50h15l-5 14.500h-5z" fill="#efbd4f" stroke="none"/></g><g class="part"><g transform="rotate(-38 71 33)"><path d="M71 33l16-3v6z" fill="#fff"/><path d="M87 29.500h9v7h-9z" fill="#fff"/><path d="M96 26h30q5 0 5 7t-5 7H96z" fill="#7a86f2"/><path d="M131 33h8M139 29v8"/></g></g></svg><button type="button" data-all>Open all</button></header>
   <div class="body pad">
     <details id="west">
@@ -348,7 +358,7 @@ html:not(.motion) *{transition:none!important}
 </section>
 
 <section id="skills" class="card" style="--c:var(--parietal)">
-  <figure class="scene" data-model="helix" aria-hidden="true"><canvas></canvas></figure>
+  <figure class="scene told" data-model="surgery" aria-hidden="true"><canvas></canvas><ol class="tale"><li>The mouse is asleep under anesthesia, with its head held still.</li><li>The arm lines the electrode up with an exact spot in the brain.</li><li>The electrode is lowered into the brain, and its signals show up on the screen.</li></ol></figure>
   <header class="pad"><h2>Skills</h2><svg class="kit" viewBox="0 0 220 72" role="img" aria-label="A rack of test tubes" fill="none" stroke="#1f1430" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g class="part"><path d="M40 6h20M43 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M44.5 30h11v22a5.500 5.500 0 0 1-11 0z" fill="#f0708a" stroke="none"/><path d="M70 6h20M73 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M74.5 22h11v30a5.500 5.500 0 0 1-11 0z" fill="#62c4a3" stroke="none"/><path d="M100 6h20M103 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M104.5 38h11v14a5.500 5.500 0 0 1-11 0z" fill="#74aaf0" stroke="none"/></g><g class="part"><path d="M130 6h20M133 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M134.5 20h11v32a5.500 5.500 0 0 1-11 0z" fill="#efbd4f" stroke="none"/><path d="M160 6h20M163 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M164.5 36h11v16a5.500 5.500 0 0 1-11 0z" fill="#b592ea" stroke="none"/><path d="M190 6h20M193 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M194.5 27h11v25a5.500 5.500 0 0 1-11 0z" fill="#f58a68" stroke="none"/></g><g class="part"><path d="M26 28h194v9H26zM26 62h194v9H26z" fill="#fff"/><path d="M26 28v43M220 28v43"/></g></svg></header>
   <div class="body pad">
     <p class="tip">Click an underlined skill to see where I used it.</p>
@@ -451,8 +461,9 @@ html:not(.motion) *{transition:none!important}
 </div>
 
 <div id="toast" role="status"></div>
-<script src="js/models-data.js?v=6"></script>
-<script src="js/models.js?v=5"></script>
-<script src="js/resume.js?v=14"></script>
+<script src="js/models-data.js?v=7"></script>
+<script src="js/models.js?v=7"></script>
+<script src="js/stories.js?v=3"></script>
+<script src="js/resume.js?v=15"></script>
 </body>
 </html>

@@ -186,7 +186,31 @@ function label() {
     w.classList.toggle('on', i === target);
   });
 }
+/* once a scene is built it plays its story: a few rounds, then it rests on the last step */
+let told = 0;
+function hush() {
+  cancelAnimationFrame(told); told = 0;
+  const v = viewers.get(cards[target]);
+  if (v && STORIES[v.fig.dataset.model]) { v.reset(); v.ask(); $('.tale', v.fig).classList.remove('on'); }
+}
+function tell(card) {
+  const v = viewers.get(card), S = v && STORIES[v.fig.dataset.model];
+  if (!S) return;
+  const say = $('.tale', v.fig), all = $$('li', say);
+  let t = 0, was = performance.now(), round = 0;
+  say.classList.add('on');
+  told = requestAnimationFrame(function play(now) {
+    told = requestAnimationFrame(play);
+    if (now - was < (lite ? 75 : 30)) return;
+    t += Math.min(.2, (now - was) / 1000); was = now;
+    if (t >= S.length) { t = ++round < 4 ? 0 : S.length - .01; if (t) { cancelAnimationFrame(told); told = 0; } }
+    const s = S.steps.findLastIndex(q => t >= q[0]);
+    all.forEach((l, i) => l.classList.toggle('on', i === s));
+    S.at(v, t); v.draw(true);
+  });
+}
 function finish() {
+  hush();
   for (const a of agents) { drop(a); a.el = null; a.box.style.opacity = a.cur.style.opacity = 0; }
   left.forEach(clear); left.clear();
   $$('.plan').forEach(e => e.remove());
@@ -233,7 +257,7 @@ function build(card) {
       a.cur.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
     }
     if (view) { view.turn(left.size / total, dt); view.draw(true); }
-    if (left.size) sraf = requestAnimationFrame(work); else finish();
+    if (left.size) sraf = requestAnimationFrame(work); else { finish(); tell(card); }
   });
 }
 function drop(a) { a.ghost?.remove(); a.ghost = null; a.cur.classList.remove('click'); const b = a.cur.lastElementChild; if (b.textContent !== a.name) b.textContent = a.name; }
