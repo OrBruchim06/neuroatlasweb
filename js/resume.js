@@ -373,7 +373,12 @@ document.addEventListener('click', e => {
   }
 }, true);
 addEventListener('beforeprint', finish);
-document.addEventListener('visibilitychange', () => { if (document.hidden) finish(); });
+/* a build that could not be seen, because the page was in the background, plays once it can be */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { build(cards[target]); return; }
+  if (left.size) built.delete(cards[target]);
+  finish();
+});
 /* the animation plays for everyone; people whose system asks for less motion get a button to stop it */
 const stopper = $('#still');
 const moveLabel = () => { stopper.textContent = moving() ? 'Stop motion' : 'Play motion'; label(); };
