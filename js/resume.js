@@ -170,7 +170,6 @@ function finish() {
   left.forEach(clear); left.clear();
   $$('.plan').forEach(e => e.remove());
   queue = []; total = 0;
-  viewers.forEach(v => { if (v.light && !v.heavy) { v.use(false); v.ask(); } });
   cancelAnimationFrame(sraf); sraf = 0;
   label();
 }
@@ -195,7 +194,6 @@ function build(card) {
     plan.append(el.firstElementChild.cloneNode());
   }
   const view = viewers.get(card);
-  view?.use(true);
   left = new Set(now); total = now.length;
   agents.forEach((a, i) => { const s = i / agents.length * 6.28; a.x = innerWidth * (.5 + .42 * Math.cos(s)); a.y = innerHeight * (.5 + .46 * Math.sin(s)); take(a, card, -i * .05); });
   if (view) { view.held = false; view.glideId = null; view.yaw = view.M.yaw - 50; view.pitch = view.M.pitch + 8; }
@@ -376,9 +374,21 @@ document.addEventListener('click', e => {
 }, true);
 addEventListener('beforeprint', finish);
 document.addEventListener('visibilitychange', () => { if (document.hidden) finish(); });
-/* also turns motion on for people whose system asks for less of it: pressing the button is their choice */
+/* the animation plays for everyone; people whose system asks for less motion get a button to stop it */
+const stopper = $('#still');
+const moveLabel = () => { stopper.textContent = moving() ? 'Stop motion' : 'Play motion'; label(); };
+stopper.hidden = !matchMedia('(prefers-reduced-motion:reduce)').matches && moving();
+stopper.addEventListener('click', () => {
+  const on = !moving();
+  if (!on) finish();
+  root.classList.toggle('motion', on);
+  try { localStorage.motion = on ? 'on' : 'off'; } catch {}
+  if (on) { built.clear(); build(cards[target]); } else { cards.forEach(c => $$(UNITS, c).forEach(clear)); go(target, true); }
+  moveLabel();
+});
+moveLabel();
 replay.addEventListener('click', () => {
-  if (!moving()) { root.classList.add('motion'); try { localStorage.motion = 'on'; } catch {} }
+  if (!moving()) { root.classList.add('motion'); try { localStorage.motion = 'on'; } catch {} moveLabel(); }
   finish(); built.clear(); prepare(); build(cards[target]);
 });
 /* cards not visited yet wait as blank canvases beside the current one */

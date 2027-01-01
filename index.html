@@ -147,7 +147,7 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
 #bar button:hover{background:var(--ink);color:var(--bg)}
 #bar button:disabled{opacity:.35;pointer-events:none}
 #count{min-width:4.2em;text-align:center;font-variant-numeric:tabular-nums}
-#replay{min-width:8.6em!important}
+#replay{min-width:8.6em!important}#bar [hidden]{display:none}@media(max-width:520px){.deck #bar{gap:5px;padding-inline:6px}#count{min-width:3.4em}#bar button{padding-inline:8px;font-size:15px}#replay{min-width:7.8em!important}}
 
 /* the swarm never takes a click */
 #swarm{position:fixed;inset:0;z-index:20;pointer-events:none;overflow:clip}
@@ -176,7 +176,7 @@ html:not(.motion) *{transition:none!important}
   .todo{opacity:1!important}
 }
 </style>
-<script>{const h=document.documentElement;h.classList.add('deck');let m=!matchMedia('(prefers-reduced-motion:reduce)').matches;try{m=m||localStorage.motion==='on'}catch{}h.classList.toggle('motion',m)}</script>
+<script>{const h=document.documentElement;h.classList.add('deck');let m=true;try{m=localStorage.motion!=='off'}catch{}h.classList.toggle('motion',m)}</script>
 </head>
 <body>
 <a class="skip" href="#education">Skip to resume</a>
@@ -385,12 +385,13 @@ html:not(.motion) *{transition:none!important}
   <span id="count"></span>
   <button id="next" type="button" aria-label="Next card">&#8594;</button>
   <button id="replay" type="button">Replay build</button>
+  <button id="still" type="button" hidden>Stop motion</button>
 </div>
 </div>
 
 <div id="toast" role="status"></div>
-<script src="js/models-data.js?v=2"></script>
-<script src="js/models.js?v=2"></script>
-<script src="js/resume.js?v=8"></script>
+<script src="js/models-data.js?v=3"></script>
+<script src="js/models.js?v=3"></script>
+<script src="js/resume.js?v=9"></script>
 </body>
 </html>

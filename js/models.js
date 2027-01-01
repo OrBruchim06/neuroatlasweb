@@ -65,8 +65,9 @@ window.Viewer = class {
           if (!f.k) return [f.x, f.y, f.z, f.sh];
           let x = 0, y = 0, z = 0, h = 0, w = 0;
           for (const o of at.get(f.k[i])) if (o.x * f.x + o.y * f.y + o.z * f.z > sharp) { x += o.x; y += o.y; z += o.z; h += o.sh; w++; }
+          if (!w) return [f.x, f.y, f.z, f.sh];
           const l = Math.hypot(x, y, z) || 1;
-          return [x / l, y / l, z / l, h / (w || 1)];
+          return [x / l, y / l, z / l, h / w];
         });
         for (let i = 2; i < f.ids.length; i++, t++) {
           [0, i - 1, i].forEach((j, e) => { T[t * 3 + e] = f.ids[j]; N.set(L[j], t * 12 + e * 4); });
@@ -113,7 +114,7 @@ window.Viewer = class {
     const t0 = performance.now(), g = this.g, gap = t0 - this.was;
     this.was = steady ? t0 : 0;
     if (steady && gap < 250) this.pace = (this.pace || 16) * .9 + Math.min(90, gap) * .1;
-    if (!still && (this.pace > 30 || (this.cost > 12 && !this.light) || document.documentElement.classList.contains('lite'))) { this.heavy = true; this.ss = 1; this.use(true); this.pace = 16; }
+    if (!still && (this.pace > 30 || (this.cost > 12 && !this.light) || document.documentElement.classList.contains('lite'))) { this.ss = 1; this.lighten(); this.pace = 16; }
     if (still) this.q = 1;
     this.fit(); this.camera();
     const { ca, sa, ce, se, k, M } = this, cx = this.w / 2, cy = this.h / 2;
@@ -269,13 +270,12 @@ window.Viewer = class {
       else { g.globalAlpha = .35; g.fill(); g.globalAlpha = 1; }
     }
   }
-  /* the version with fewer polygons is used while building, and for good on a computer that needs it */
-  use(light) {
-    light = !!this.M.low && (light || !!this.heavy);
-    if (!this.M.low || light === !!this.light) return;
-    const sets = this.sets || (this.sets = { full: this.parts }), key = light ? 'low' : 'full';
-    if (!sets[key]) sets[key] = this.set(this.M.low);
-    this.light = light; this.parts = sets[key]; this.cost = 0; this.pace = 16;
+  /* a computer that struggles gets the version with fewer polygons, for good */
+  lighten() {
+    if (!this.M.low || this.light) return;
+    this.light = true; this.cost = 0;
+    /* same objects, so a part being moved right now carries on */
+    this.set(this.M.low).forEach((p, i) => { const { off, axis, ang, giz, glow, mid } = this.parts[i]; Object.assign(this.parts[i], p, { off, axis, ang, giz, glow, mid }); });
   }
   ask() { if (!this.raf) this.raf = requestAnimationFrame(() => this.draw()); }
   rest(i) { const p = this.parts[i]; p.off = p.giz = null; p.ang = p.glow = 0; this.ask(); }
