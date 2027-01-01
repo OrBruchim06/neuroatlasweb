@@ -1,6 +1,6 @@
 'use strict';
 /* Resume deck: a curved strip of cards moved by scrolling, and a small swarm of
-   lab tools that builds each card the first time it is seen.
+   cursors that builds each card every time it is opened.
    Without this script the page is a normal vertical resume. */
 {
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -44,7 +44,7 @@ function tick(now) {
   for (; dt > 0; dt -= .008) { const h = Math.min(.008, dt); vel += ((target - pos) * 120 - vel * 21.9) * h; pos += vel * h; }
   if (Math.abs(target - pos) < .0008 && Math.abs(vel) < .01) { pos = target; vel = 0; }
   draw();
-  if (pos !== target) wake();
+  if (pos !== target) wake(); else prepare();
 }
 function go(i, jump) {
   i = clamp(i, 0, cards.length - 1);
@@ -111,6 +111,11 @@ addEventListener('keydown', e => {
   if (to !== null) { e.preventDefault(); go(to); }
 });
 
+main.addEventListener('pointermove', e => {
+  const v = viewers.get(cards[target]);
+  if (e.pointerType === 'mouse' && v?.M.scene && moving() && !lite && !total) v.aim((.5 - e.clientX / innerWidth) * 22, (e.clientY / innerHeight - .5) * 9);
+});
+
 let touch = null;
 main.addEventListener('touchstart', e => {
   const p = e.touches[0];
@@ -148,27 +153,18 @@ addEventListener('hashchange', () => show(location.hash.slice(1)));
 addEventListener('resize', () => { layout(); paint(); });
 
 /* ---- swarm ---- */
-const UNITS = 'header h2,header button,h1,.lead,.links a,.now h2,.now li,figure,.part,.p3,.txt>*,details,.pubs li,.tip,.skills>div,.hours>div,.edu>h3,.edu>p,.edu>h4,.edu>ul';
-const swarm = document.createElement('div'), replay = $('#replay');
+const UNITS = 'header h2,header button,h1,.lead,.links a,.now h2,.now li,figure:not(.scene),.facts>div,.part,.p3,.txt>*,details,.pubs li,.tip,.skills>div,.hours>div,.edu>h3,.edu>p,.edu>h4,.edu>ul';
+const swarm = document.createElement('div');
 swarm.id = 'swarm'; swarm.setAttribute('aria-hidden', 'true'); document.body.append(swarm);
-/* every agent is a lab tool whose working end is where it points */
-const TOOLS = {
-  Pipette: '<path d="M0 0L17-3V3z" fill="#eef2f9"/><path d="M17-3h10v6H17z" fill="#b9bfcc"/><rect x="27" y="-6" width="27" height="12" rx="5" fill="currentColor"/><path d="M54-2h8v4h-8zM62-4h4v8h-4z" fill="#eef2f9"/><path d="M46 6v6h6" fill="none"/>',
-  Electrode: '<path d="M0 0h26" stroke="#eef2f9" stroke-width="2.4"/><rect x="26" y="-5" width="16" height="10" rx="2" fill="currentColor"/><path d="M42 0q10 0 12-8t14-4" fill="none" stroke="currentColor" stroke-width="2.6"/>',
-  Syringe: '<path d="M0 0h16" stroke="#eef2f9" stroke-width="2"/><path d="M16-2h4v4h-4z" fill="#eef2f9"/><rect x="20" y="-6" width="28" height="12" rx="2" fill="#eef2f9"/><rect x="21" y="-5" width="17" height="10" fill="currentColor" stroke="none"/><path d="M38-5v10M48 0h12M60-6V6M48-8V8" fill="none" stroke-width="2.6" stroke="#eef2f9"/>',
-  Scalpel: '<path d="M0 0Q12-8 24-6V3H8z" fill="#eef2f9"/><path d="M24-4h38q4 4 0 8H24z" fill="currentColor"/><path d="M34-1h14M34 2h14" fill="none"/>',
-  Swab: '<path d="M12 0h52" stroke="currentColor" stroke-width="3.400"/><ellipse cx="8" rx="9" ry="5" fill="#fff"/>',
-  Forceps: '<path fill-rule="evenodd" d="M0 0Q20-12 62-3.500v7Q20 12 0 0zM12 0Q26 6 46 2.500v-5Q26-6 12 0z" fill="#eef2f9"/><path d="M46-6l16 2.500v7L46 6z" fill="currentColor"/>',
-  Marker: '<path d="M0 0l9-3v6z" fill="#1f1430"/><path d="M9-4l7-3V7L9 4z" fill="#eef2f9"/><rect x="16" y="-7" width="46" height="14" rx="4" fill="currentColor"/><path d="M28-7V7" fill="none"/>',
-};
-const agents = [['Pipette', 'occipital'], ['Scalpel', 'motor'], ['Forceps', 'parietal'], ['Electrode', 'temporal'], ['Syringe', 'cerebellum'], ['Marker', 'frontal'], ['Swab', 'brainstem']].map(([name, c]) => {
-  swarm.insertAdjacentHTML('beforeend', `<div class="box" style="--a:var(--${c});opacity:0"><i></i></div><div class="cur" style="--a:var(--${c});opacity:0"><svg viewBox="0 0 58 58"><g transform="rotate(45)" stroke="#1f1430" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">${TOOLS[name]}</g></svg><b>${name}</b></div>`);
+const agents = [['Axon', 'motor'], ['Dendrite', 'occipital'], ['Synapse', 'parietal'], ['Soma', 'temporal'], ['Glia', 'cerebellum'], ['Myelin', 'frontal'], ['Vesicle', 'brainstem']].map(([name, c]) => {
+  swarm.insertAdjacentHTML('beforeend', `<div class="box" style="--a:var(--${c});opacity:0"><i></i></div><div class="cur" style="--a:var(--${c});opacity:0"><svg viewBox="0 0 20 22"><path d="M2 2l16 7.5-7.2 2.3L7.2 19z" fill="currentColor" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><b>${name}</b></div>`);
   const [box, cur] = [...swarm.children].slice(-2);
   return { name, box, cur, x: 0, y: 0, el: null, t: 0 };
 });
 /* seconds for each move; raise them to slow the swarm down */
 const FLY = .26, DRAW = .34, SIZE = .5, DRAG = .5, PICK = .16, TYPE = .6, CARRY = .6, CLICK = .2, MOVE = .42, SPIN = .36;
-const SIZED = 'h1,h2,h3', built = new Set();
+const SIZED = 'h1,h2,h3';
+let missed = false;
 let queue = [], left = new Set(), total = 0, sraf = 0, slast = 0;
 
 const clear = el => { el.viewer?.rest(el.part); el.classList.remove('todo'); el.style.opacity = el.style.maskImage = el.style.transform = el.style.transformOrigin = ''; };
@@ -189,20 +185,20 @@ function label() {
     if (i === target) w.style.setProperty('--f', (total ? 100 - left.size / total * 100 : 100) + '%');
     w.classList.toggle('on', i === target);
   });
-   replay.textContent = total ? `Building ${total - left.size} of ${total}` : moving() ? 'Replay build' : 'Play build'; }
+}
 function finish() {
   for (const a of agents) { drop(a); a.el = null; a.box.style.opacity = a.cur.style.opacity = 0; }
   left.forEach(clear); left.clear();
   $$('.plan').forEach(e => e.remove());
   queue = []; total = 0;
+  cards.forEach(c => c.classList.remove('building'));
   cancelAnimationFrame(sraf); sraf = 0;
   label();
 }
 function build(card) {
   /* a card must never stay blank because its build was skipped */
-  if (!moving() || document.hidden) { $$(UNITS, card).forEach(clear); return; }
-  if (built.has(card)) return;
-  built.add(card);
+  missed = document.hidden;
+  if (!moving() || missed) { $$(UNITS, card).forEach(clear); return; }
   /* whatever is below the fold is simply there when you scroll to it */
   const fold = $('.body', card).getBoundingClientRect().bottom, all = $$(UNITS, card);
   const now = all.filter(el => el.getClientRects().length && el.getBoundingClientRect().top < fold);
@@ -219,6 +215,7 @@ function build(card) {
     plan.append(el.firstElementChild.cloneNode());
   }
   const view = viewers.get(card);
+  card.classList.add('building');
   left = new Set(now); total = now.length;
   agents.forEach((a, i) => { const s = i / agents.length * 6.28; a.x = innerWidth * (.5 + .42 * Math.cos(s)); a.y = innerHeight * (.5 + .46 * Math.sin(s)); take(a, card, -i * .05); });
   if (view) { view.held = false; view.glideId = null; view.yaw = view.M.yaw - 50; view.pitch = view.M.pitch + 8; }
@@ -228,7 +225,7 @@ function build(card) {
     const dt = Math.min(.2, (t - slast) / 1000); slast = t;
     for (const a of agents) {
       if (!a.el) { if (queue.length) take(a, card); continue; }
-      a.t += dt * clamp(total / 15, 1, 1.6); /* busy cards build a little faster */
+      a.t += dt * clamp(total / 15, 1, 1.8); /* busy cards build a little faster */
       let s = a.steps[0];
       if (!s.on) { s.on = true; s.start?.(); }
       s.run(clamp(a.t / s.t, 0, 1));
@@ -400,28 +397,10 @@ document.addEventListener('click', e => {
 addEventListener('beforeprint', finish);
 /* a build that could not be seen, because the page was in the background, plays once it can be */
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { build(cards[target]); return; }
-  if (left.size) built.delete(cards[target]);
-  finish();
+  if (document.hidden) { if (left.size) { missed = true; finish(); } }
+  else if (missed) build(cards[target]);
 });
-/* the animation plays for everyone; people whose system asks for less motion get a button to stop it */
-const stopper = $('#still');
-const moveLabel = () => { stopper.textContent = moving() ? 'Stop motion' : 'Play motion'; label(); };
-stopper.hidden = !matchMedia('(prefers-reduced-motion:reduce)').matches && moving();
-stopper.addEventListener('click', () => {
-  const on = !moving();
-  if (!on) finish();
-  root.classList.toggle('motion', on);
-  try { localStorage.motion = on ? 'on' : 'off'; } catch {}
-  if (on) { built.clear(); build(cards[target]); } else { cards.forEach(c => $$(UNITS, c).forEach(clear)); go(target, true); }
-  moveLabel();
-});
-moveLabel();
-replay.addEventListener('click', () => {
-  if (!moving()) { root.classList.add('motion'); try { localStorage.motion = 'on'; } catch {} moveLabel(); }
-  finish(); built.clear(); prepare(); build(cards[target]);
-});
-/* cards not visited yet wait as blank canvases beside the current one */
+/* every card but the current one waits as a blank canvas, so it is built again on each visit */
 function prepare() { if (moving()) cards.forEach((c, i) => { if (i !== target) $$(UNITS, c).forEach(el => el.classList.add('todo')); }); paint(); }
 
 /* ---- entries ---- */

@@ -6,15 +6,30 @@ window.Viewer = class {
   constructor(fig, M) {
     this.fig = fig; this.canvas = fig.querySelector('canvas'); this.g = this.canvas.getContext('2d');
     this.M = M; this.yaw = M.yaw; this.pitch = M.pitch; this.vy = this.vp = 0; this.q = 1; this.cost = 0; this.raf = 0; this.turning = false;
-    this.ss = 1.5; this.parts = this.set(M.parts);
-    this.floor = Math.min(...this.parts.map(p => p.lo[2]));
-    this.proxies = this.parts.map((p, i) => {
+    this.ss = 1.5;
+    const count = M.parts.reduce((s, p) => s + (p.m ? 2 : 1), 0);
+    this.proxies = Array.from({ length: count }, (_, i) => {
       const el = document.createElement('i');
       el.className = 'p3'; el.viewer = this; el.part = i;
       fig.append(el);
       return el;
     });
-    this.input();
+    if (!M.scene) this.input();
+  }
+  /* prepared the first time it is needed, so the page opens quickly */
+  get parts() { return this.ready || (this.ready = this.set(this.M.parts)); }
+  get floor() { return this.low ?? (this.low = Math.min(...this.parts.map(p => p.lo[2]))); }
+  /* scenes behind a card lean a little as the mouse moves */
+  aim(x, y) {
+    this.goal = [this.M.yaw + x, this.M.pitch + y];
+    if (this.aiming) return;
+    this.aiming = true;
+    const go = () => {
+      const [a, b] = this.goal, e = a - this.yaw, f = b - this.pitch;
+      if (Math.abs(e) + Math.abs(f) < .15) { this.aiming = false; return; }
+      this.yaw += e * .14; this.pitch += f * .14; this.draw(true); requestAnimationFrame(go);
+    };
+    requestAnimationFrame(go);
   }
   set(list) {
     const r = [];
@@ -111,6 +126,7 @@ window.Viewer = class {
   draw(steady, still) {
     cancelAnimationFrame(this.raf); this.raf = 0; clearTimeout(this.later);
     if (!this.canvas.clientWidth) return;
+    this.parts; /* set up first, so it is not mistaken for slow drawing */
     const t0 = performance.now(), g = this.g, gap = t0 - this.was;
     this.was = steady ? t0 : 0;
     if (steady && gap < 250) this.pace = (this.pace || 16) * .9 + Math.min(90, gap) * .1;
@@ -161,7 +177,7 @@ window.Viewer = class {
     g.imageSmoothingQuality = 'high'; g.drawImage(this.buf, 0, 0, this.w, this.h);
     for (const p of this.parts) if (!p.off && !ghosts.includes(p)) for (const t of p.text) this.paintText(t, R);
     for (let i = 0; i < this.parts.length; i++) if (this.parts[i].giz) this.gizmo(i);
-    this.compass(ink);
+    if (!M.scene) this.compass(ink);
     if (still) return;
     /* drop detail if this computer finds it heavy */
     this.cost = this.cost * .9 + Math.min(40, performance.now() - t0) * .1;
