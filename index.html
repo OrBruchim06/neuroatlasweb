@@ -147,6 +147,11 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
 #swarm .box{position:absolute;left:0;top:0;border:1.5px solid var(--a);background:color-mix(in srgb,var(--a) 14%,transparent);transition:opacity .25s}
 #swarm .box i{position:absolute;right:-4px;bottom:-4px;width:7px;height:7px;background:#fff;border:1.5px solid var(--a)}
 .todo{opacity:0}
+/* copies the swarm drags around; they sit over the real, clickable content */
+.ghost{background:var(--card)!important;position:absolute!important;z-index:2;display:block!important;columns:auto!important;margin:0!important;padding:0!important;height:auto!important;overflow:visible!important}
+.ghost>*{margin:0!important}
+.ghost.sel x-t{background:var(--a);color:var(--dark)}
+x-t.on{box-shadow:2px 0 var(--a)}x-t.off{color:transparent}
 
 .motion{interpolate-size:allow-keywords}
 .motion details::details-content{height:0;opacity:0;overflow:clip;transition:height .38s cubic-bezier(.3,.7,.2,1),opacity .3s,content-visibility .38s allow-discrete}
@@ -158,7 +163,7 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
 .motion .proj figure:hover img{transform:scale(1.05)}.motion #p-oral figure:hover img{transform:scale(1.11)}
 html:not(.motion) *{transition:none!important}
 @media print{
-  #toast,#swarm,#bar,nav,.btn,header button,figure,summary i{display:none!important}
+  #toast,#swarm,#bar,.ghost,nav,.btn,header button,figure,summary i{display:none!important}
   html,body,main,.card,.body{position:static!important;height:auto!important;width:auto!important;overflow:visible!important;transform:none!important;visibility:visible!important;display:block!important;box-shadow:none!important}
   .todo{opacity:1!important}
 }
@@ -169,11 +174,12 @@ html:not(.motion) *{transition:none!important}
 <a class="skip" href="#education">Skip to resume</a>
 <div id="page">
 <nav aria-label="Resume sections">
+  <a href="#top" style="--c:var(--ink)">Home</a>
   <a href="#education" style="--c:var(--cerebellum)">Education</a>
   <a href="#research" style="--c:var(--motor)">Research</a>
-  <a href="#projects" style="--c:var(--occipital)">Projects</a>
   <a href="#publications" style="--c:var(--temporal)">Publications</a>
   <a href="#skills" style="--c:var(--parietal)">Skills</a>
+  <a href="#projects" style="--c:var(--occipital)">Projects</a>
   <a href="#leadership" style="--c:var(--frontal)">Leadership</a>
   <a href="#clinical" style="--c:var(--brainstem)">Clinical</a>
   <a href="#contact" style="--c:var(--motor)">Contact</a>
@@ -258,6 +264,41 @@ html:not(.motion) *{transition:none!important}
   </div>
 </section>
 
+<section id="publications" class="card" style="--c:var(--temporal)">
+  <header class="pad"><h2>Publications</h2></header>
+  <div class="body pad">
+    <ul class="pubs">
+      <li><time>2025</time><div><h3><a href="https://doi.org/10.1093/isd/ixaf027" target="_blank" rel="noopener">Newly sequenced genomes reveal patterns of gene family expansion in select dragonflies (Odonata: Anisoptera)</a></h3>
+        <p>Tolman, E. R., Beatty, C. D., Frandsen, P. B., Bush, J., <b>Bruchim, O. R.</b>, et al. <cite>Insect Systematics and Diversity</cite>, 9(4), 8.</p></div></li>
+      <li><time>2023</time><div><h3><a href="https://doi.org/10.48156/1388.2023.1917241" target="_blank" rel="noopener">Changes in effective population size of Odonata in response to climate change revealed through genomics</a></h3>
+        <p>Tolman, E. R.*, <b>Bruchim, O. R.*</b>, Driever, E. S., et al. <cite>International Journal of Odonatology</cite>, 26.</p><mark>Co-first author</mark></div></li>
+      <li><time>2023</time><div><h3>A Comparative Analysis of Neurofeedback Techniques for Assessing and Alleviating Psychological Stress</h3>
+        <p><b>Bruchim, O. R.</b>, Li, N., &amp; Zeng, F. <cite>UReCA: The NCHC Journal of Undergraduate Research &amp; Creative Activity</cite>.</p><mark>First author</mark></div></li>
+      <li><time>2023</time><div><h3>Evaluating Decision Making Using EEG: A Literature Review</h3>
+        <p><b>Bruchim, O. R.</b>, Bentzen, Q., &amp; Russo, G. M. International Society for Neuroregulation &amp; Research Annual Conference.</p><mark>First author, poster</mark></div></li>
+    </ul>
+  </div>
+</section>
+
+<section id="skills" class="card" style="--c:var(--parietal)">
+  <header class="pad"><h2>Skills</h2></header>
+  <div class="body pad">
+    <p class="tip">Click an underlined skill to see where I used it.</p>
+    <div class="skills">
+      <div><h3>Molecular and cell biology</h3><ul>
+        <li><a href="#west">CRISPRi / dCas9-KRAB knockdown</a></li><li><a href="#west">Guide RNA cloning</a></li><li><a href="#west">Lentiviral vector production</a></li><li><a href="#west">HEK293T culture and transient transfection</a></li><li><a href="#west">RT-qPCR (ΔΔCt)</a></li><li><a href="#west">Restriction digest</a></li><li>Plasmid maxi-prep</li><li>Bacterial transformation</li><li>Gel electrophoresis</li><li>RNA extraction</li></ul></div>
+      <div><h3>In vivo and histology</h3><ul>
+        <li><a href="#mcnamara">Rodent stereotaxic surgery (electrode and cannula implantation)</a></li><li><a href="#mcnamara">Anesthesia management</a></li><li><a href="#mcnamara">Transcardial perfusion</a></li><li><a href="#mcnamara">Cryosectioning</a></li><li><a href="#mcnamara">Histology</a></li></ul></div>
+      <div><h3>Computational</h3><ul>
+        <li><a href="#mcnamara">PyMOL</a></li><li><a href="#mcnamara">AlphaFold</a></li><li><a href="#mcnamara">SwissDock</a></li><li>GraphPad Prism 11</li><li>Statistical analysis and visualization</li></ul></div>
+      <div><h3>AI for science</h3><ul>
+        <li><a href="#p-atlas">Building scientific software with Claude and Claude Code</a></li><li>AI-assisted data analysis, statistics and figure generation</li></ul></div>
+      <div><h3>Languages</h3><ul><li>Hebrew (fluent)</li><li>Mandarin Chinese (starting Intermediate Chinese, Spring 2027)</li></ul></div>
+      <div><h3>Certification</h3><ul><li>AHA Basic Life Support (CPR/AED)</li></ul></div>
+    </div>
+  </div>
+</section>
+
 <section id="p-atlas" class="card proj" data-nav="projects" style="--c:var(--occipital)">
   <header class="pad"><h2 id="projects">The Sectioned Brain</h2></header>
   <div class="body pad">
@@ -292,41 +333,6 @@ html:not(.motion) *{transition:none!important}
     <figure><img src="img/oral.jpg" alt="The trainer’s airspeed indicator, used to practice speeds"></figure>
     <div class="txt"><p>Practice for the private pilot oral exam: spaced review, a mock oral, emergency drills and a weight and balance lab.</p>
       <a class="btn" href="pilot-oral-guide.html" target="_blank" rel="noopener">Open the trainer</a></div>
-  </div>
-</section>
-
-<section id="publications" class="card" style="--c:var(--temporal)">
-  <header class="pad"><h2>Publications</h2></header>
-  <div class="body pad">
-    <ul class="pubs">
-      <li><time>2025</time><div><h3><a href="https://doi.org/10.1093/isd/ixaf027" target="_blank" rel="noopener">Newly sequenced genomes reveal patterns of gene family expansion in select dragonflies (Odonata: Anisoptera)</a></h3>
-        <p>Tolman, E. R., Beatty, C. D., Frandsen, P. B., Bush, J., <b>Bruchim, O. R.</b>, et al. <cite>Insect Systematics and Diversity</cite>, 9(4), 8.</p></div></li>
-      <li><time>2023</time><div><h3><a href="https://doi.org/10.48156/1388.2023.1917241" target="_blank" rel="noopener">Changes in effective population size of Odonata in response to climate change revealed through genomics</a></h3>
-        <p>Tolman, E. R.*, <b>Bruchim, O. R.*</b>, Driever, E. S., et al. <cite>International Journal of Odonatology</cite>, 26.</p><mark>Co-first author</mark></div></li>
-      <li><time>2023</time><div><h3>A Comparative Analysis of Neurofeedback Techniques for Assessing and Alleviating Psychological Stress</h3>
-        <p><b>Bruchim, O. R.</b>, Li, N., &amp; Zeng, F. <cite>UReCA: The NCHC Journal of Undergraduate Research &amp; Creative Activity</cite>.</p><mark>First author</mark></div></li>
-      <li><time>2023</time><div><h3>Evaluating Decision Making Using EEG: A Literature Review</h3>
-        <p><b>Bruchim, O. R.</b>, Bentzen, Q., &amp; Russo, G. M. International Society for Neuroregulation &amp; Research Annual Conference.</p><mark>First author, poster</mark></div></li>
-    </ul>
-  </div>
-</section>
-
-<section id="skills" class="card" style="--c:var(--parietal)">
-  <header class="pad"><h2>Skills</h2></header>
-  <div class="body pad">
-    <p class="tip">Click an underlined skill to see where I used it.</p>
-    <div class="skills">
-      <div><h3>Molecular and cell biology</h3><ul>
-        <li><a href="#west">CRISPRi / dCas9-KRAB knockdown</a></li><li><a href="#west">Guide RNA cloning</a></li><li><a href="#west">Lentiviral vector production</a></li><li><a href="#west">HEK293T culture and transient transfection</a></li><li><a href="#west">RT-qPCR (ΔΔCt)</a></li><li><a href="#west">Restriction digest</a></li><li>Plasmid maxi-prep</li><li>Bacterial transformation</li><li>Gel electrophoresis</li><li>RNA extraction</li></ul></div>
-      <div><h3>In vivo and histology</h3><ul>
-        <li><a href="#mcnamara">Rodent stereotaxic surgery (electrode and cannula implantation)</a></li><li><a href="#mcnamara">Anesthesia management</a></li><li><a href="#mcnamara">Transcardial perfusion</a></li><li><a href="#mcnamara">Cryosectioning</a></li><li><a href="#mcnamara">Histology</a></li></ul></div>
-      <div><h3>Computational</h3><ul>
-        <li><a href="#mcnamara">PyMOL</a></li><li><a href="#mcnamara">AlphaFold</a></li><li><a href="#mcnamara">SwissDock</a></li><li>GraphPad Prism 11</li><li>Statistical analysis and visualization</li></ul></div>
-      <div><h3>AI for science</h3><ul>
-        <li><a href="#p-atlas">Building scientific software with Claude and Claude Code</a></li><li>AI-assisted data analysis, statistics and figure generation</li></ul></div>
-      <div><h3>Languages</h3><ul><li>Hebrew (fluent)</li><li>Mandarin Chinese (starting Intermediate Chinese, Spring 2027)</li></ul></div>
-      <div><h3>Certification</h3><ul><li>AHA Basic Life Support (CPR/AED)</li></ul></div>
-    </div>
   </div>
 </section>
 
@@ -375,6 +381,6 @@ html:not(.motion) *{transition:none!important}
 </div>
 
 <div id="toast" role="status"></div>
-<script src="js/resume.js?v=5"></script>
+<script src="js/resume.js?v=6"></script>
 </body>
 </html>

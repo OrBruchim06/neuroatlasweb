@@ -141,15 +141,19 @@ const agents = [['Axon', 'motor'], ['Dendrite', 'occipital'], ['Synapse', 'parie
   const [box, cur] = [...swarm.children].slice(-2);
   return { box, cur, x: 0, y: 0, el: null, t: 0 };
 });
-const FLY = .16, DRAW = .2, built = new Set();
-let queue = [], total = 0, done = 0, sraf = 0, slast = 0;
+/* seconds for each move; raise them to slow the swarm down */
+const FLY = .26, DRAW = .34, SIZE = .5, DRAG = .5, PICK = .16, TYPE = .6;
+const SIZED = 'h1,h2,h3,figure', built = new Set();
+let queue = [], left = new Set(), total = 0, sraf = 0, slast = 0;
 
-const clear = el => { el.classList.remove('todo'); el.style.opacity = el.style.maskImage = ''; };
-function label() { replay.textContent = total ? `Building ${done} of ${total}` : moving() ? 'Replay build' : 'Play build'; }
+const clear = el => { el.classList.remove('todo'); el.style.opacity = el.style.maskImage = el.style.transform = el.style.transformOrigin = ''; };
+const ease = p => p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2;
+const mix = (a, b, p) => a + (b - a) * p;
+function label() { replay.textContent = total ? `Building ${total - left.size} of ${total}` : moving() ? 'Replay build' : 'Play build'; }
 function finish() {
-  for (const a of agents) { if (a.el) clear(a.el); a.el = null; a.box.style.opacity = a.cur.style.opacity = 0; }
-  queue.forEach(clear);
-  queue = []; total = done = 0;
+  for (const a of agents) { drop(a); a.el = null; a.box.style.opacity = a.cur.style.opacity = 0; }
+  left.forEach(clear); left.clear();
+  queue = []; total = 0;
   cancelAnimationFrame(sraf); sraf = 0;
   label();
 }
@@ -160,45 +164,136 @@ function build(card) {
   built.add(card);
   /* whatever is below the fold is simply there when you scroll to it */
   const fold = $('.body', card).getBoundingClientRect().bottom, all = $$(UNITS, card);
-  queue = all.filter(el => el.getBoundingClientRect().top < fold);
-  all.forEach(el => { if (!queue.includes(el)) clear(el); });
-  queue.forEach(el => el.classList.add('todo'));
-  total = queue.length; done = 0;
-  agents.forEach((a, i) => { const s = i / agents.length * 6.28; a.x = innerWidth * (.5 + .42 * Math.cos(s)); a.y = innerHeight * (.5 + .46 * Math.sin(s)); take(a, -i * .03); });
+  const now = all.filter(el => el.getBoundingClientRect().top < fold);
+  all.forEach(el => { if (!now.includes(el)) clear(el); });
+  now.forEach(el => el.classList.add('todo'));
+  /* the first of a set of alike neighbours is drawn; the rest are copies of it */
+  queue = now.map(el => ({ el, src: el.matches(SIZED) ? null : now.find(o => o !== el && o.parentNode === el.parentNode && o.tagName === el.tagName && now.indexOf(o) < now.indexOf(el)) }));
+  now.forEach(el => el.copies = 0);
+  left = new Set(now); total = now.length;
+  agents.forEach((a, i) => { const s = i / agents.length * 6.28; a.x = innerWidth * (.5 + .42 * Math.cos(s)); a.y = innerHeight * (.5 + .46 * Math.sin(s)); take(a, card, -i * .05); });
   label();
-  slast = performance.now(); cancelAnimationFrame(sraf); sraf = requestAnimationFrame(work);
-}
-function take(a, t = 0) {
-  a.el = queue.shift() || null; a.t = t; a.fx = a.x; a.fy = a.y;
-  a.cur.style.opacity = a.el ? 1 : 0;
-}
-const ease = p => p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2;
-function work(now) {
-  const dt = Math.min(.2, (now - slast) / 1000); slast = now;
-  let busy = false;
-  for (const a of agents) {
-    if (!a.el) continue;
-    busy = true;
-    a.t += dt;
-    const r = a.el.getBoundingClientRect();
-    if (a.t < FLY) {
-      const p = ease(clamp(a.t / FLY, 0, 1)), bend = Math.sin(p * Math.PI) * 26;
-      a.x = a.fx + (r.left - a.fx) * p; a.y = a.fy + (r.top - a.fy) * p - bend;
-    } else {
-      const p = ease(clamp((a.t - FLY) / DRAW, 0, 1));
-      a.x = r.left + r.width * p; a.y = r.top + r.height * p;
-      a.box.style.opacity = 1;
-      a.box.style.transform = `translate(${r.left}px,${r.top}px)`;
-      a.box.style.width = r.width * p + 'px'; a.box.style.height = r.height * p + 'px';
-      /* a mask, unlike a clip, leaves the whole element clickable */
-      a.el.style.opacity = 1;
-      a.el.style.maskImage = `linear-gradient(90deg,#000 ${p * 110 - 10}%,transparent ${p * 110}%)`;
-      if (p >= 1) { clear(a.el); done++; a.box.style.opacity = 0; take(a); label(); }
+  slast = performance.now(); cancelAnimationFrame(sraf);
+  sraf = requestAnimationFrame(function work(t) {
+    const dt = Math.min(.2, (t - slast) / 1000); slast = t;
+    for (const a of agents) {
+      if (!a.el) { if (queue.length) take(a, card); continue; }
+      a.t += dt;
+      let s = a.steps[0];
+      if (!s.on) { s.on = true; s.start?.(); }
+      s.run(clamp(a.t / s.t, 0, 1));
+      if (a.t >= s.t) { a.t = 0; a.steps.shift(); if (!a.steps.length) done(a); }
+      a.cur.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
     }
-    a.cur.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
-  }
-  if (busy) sraf = requestAnimationFrame(work); else finish();
+    if (left.size) sraf = requestAnimationFrame(work); else finish();
+  });
 }
+function drop(a) { a.ghost?.remove(); a.ghost = null; }
+function done(a) { drop(a); clear(a.el); left.delete(a.el); a.el = null; a.box.style.opacity = 0; label(); }
+function take(a, card, t = 0) {
+  const i = queue.findIndex(q => !q.src || !left.has(q.src));
+  a.cur.style.opacity = queue.length ? 1 : 0;
+  if (i < 0) return;
+  const { el, src } = queue.splice(i, 1)[0];
+  /* copies of one thing leave one after another, so each can be seen */
+  if (src) t -= .16 * (src.copies = (src.copies || 0) + 1) - .16;
+  a.el = el; a.t = t; a.steps = src ? copySteps(a, el, src, card) : drawSteps(a, el);
+}
+function frame(a, x, y, w, h) {
+  const s = a.box.style;
+  s.opacity = 1; s.transform = `translate(${x}px,${y}px)`; s.width = w + 'px'; s.height = h + 'px';
+}
+function fly(a, to) {
+  let x, y;
+  return { t: FLY, start() { x = a.x; y = a.y; }, run(p) {
+    const e = ease(p), [tx, ty] = to();
+    a.x = mix(x, tx, e); a.y = mix(y, ty, e) - Math.sin(e * Math.PI) * 26;
+  } };
+}
+/* draw a box, fill it in; headings and pictures go in small and are then pulled to size */
+function drawSteps(a, el) {
+  const rect = () => el.getBoundingClientRect(), sized = el.matches(SIZED);
+  const scale = k => { el.style.transformOrigin = '0 0'; el.style.transform = `scale(${k})`; };
+  const steps = [fly(a, () => { const r = rect(); return [r.left, r.top]; }), { t: DRAW, start() { if (sized) scale(.6); }, run(p) {
+    const e = ease(p), r = rect();
+    a.x = r.left + r.width * e; a.y = r.top + r.height * e;
+    frame(a, r.left, r.top, r.width * e, r.height * e);
+    /* a mask, unlike a clip, leaves the whole element clickable */
+    el.style.opacity = 1;
+    el.style.maskImage = `linear-gradient(90deg,#000 ${e * 110 - 10}%,transparent ${e * 110}%)`;
+  } }];
+  if (sized) steps.push({ t: SIZE, start() { el.style.maskImage = ''; }, run(p) {
+    scale(p < .62 ? mix(.6, 1.07, ease(p / .62)) : mix(1.07, 1, ease((p - .62) / .38)));
+    const r = rect();
+    a.x = r.right; a.y = r.bottom;
+    frame(a, r.left, r.top, r.width, r.height);
+  } });
+  return steps;
+}
+/* duplicate a finished neighbour, drag the copy into place, select its text and type the new text */
+function copySteps(a, el, src, card) {
+  let from, to, w, h, type;
+  const follow = () => { const r = a.ghost.getBoundingClientRect(); frame(a, r.left, r.top, r.width, r.height); return r; };
+  const hold = r => [r.left + Math.min(90, r.width * .5), r.top + Math.min(30, r.height * .5)];
+  return [
+    fly(a, () => hold(src.getBoundingClientRect())),
+    { t: DRAG, start() { from = spot(src, card); to = spot(el, card); copyOf(a, src, card); }, run(p) {
+      const e = ease(p);
+      a.ghost.style.left = mix(from.x, to.x, e) + 'px'; a.ghost.style.top = mix(from.y, to.y, e) + 'px';
+      [a.x, a.y] = hold(follow());
+    } },
+    { t: PICK, start() { a.ghost.classList.add('sel'); }, run: follow },
+    { t: TYPE, start() {
+      const r = a.ghost.getBoundingClientRect(); w = r.width; h = r.height;
+      type = copyOf(a, el, card);
+      a.ghost.style.left = to.x + 'px'; a.ghost.style.top = to.y + 'px';
+    }, run(p) {
+      type(p);
+      const r = el.getBoundingClientRect(), e = ease(Math.min(1, p * 1.6));
+      frame(a, r.left, r.top, mix(w, r.width, e), mix(h, r.height, e));
+      a.x = r.left + mix(w, r.width, e); a.y = r.top + mix(h, r.height, e);
+    } },
+  ];
+}
+/* place inside the card, ignoring the tilt it has while sliding */
+function spot(el, card) {
+  let x = 0, y = -$('.body', card).scrollTop;
+  for (let e = el; e && e !== card; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
+  return { x, y };
+}
+/* a look-alike of an element; returns a function that shows its text up to a share p */
+function copyOf(a, el, card) {
+  drop(a);
+  const g = el.parentNode.cloneNode(false), c = el.cloneNode(true), parts = [];
+  for (const n of [g, c, ...$$('[id]', c)]) n.removeAttribute('id');
+  c.removeAttribute('open'); c.removeAttribute('style'); c.classList.remove('todo');
+  g.classList.add('ghost'); g.inert = true; g.setAttribute('aria-hidden', 'true');
+  g.style.cssText = `width:${el.offsetWidth + 1}px;--a:${a.cur.style.getPropertyValue('--a')}`;
+  g.append(c);
+  const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT), nodes = [];
+  while (walk.nextNode()) {
+    const n = walk.currentNode, up = n.parentElement;
+    if (n.data.trim() && (!up.closest('details') || up.closest('summary'))) nodes.push(n);
+  }
+  for (const n of nodes) {
+    const t = document.createElement('x-t'), on = document.createElement('x-t'), off = document.createElement('x-t');
+    on.textContent = n.data; off.className = 'off';
+    t.append(on, off); parts.push([on, off, n.data]); n.replaceWith(t);
+  }
+  card.append(g); a.ghost = g;
+  return p => { for (const [on, off, s] of parts) {
+    const k = Math.round(s.length * p);
+    on.className = p < 1 ? 'on' : ''; on.textContent = s.slice(0, k); off.textContent = s.slice(k);
+  } };
+}
+/* using something that is still being built finishes it at once */
+document.addEventListener('click', e => {
+  for (const el of [...left]) if (el.contains(e.target)) {
+    const a = agents.find(a => a.el === el);
+    if (a) done(a); else { queue = queue.filter(q => q.el !== el); clear(el); left.delete(el); label(); }
+  }
+}, true);
+addEventListener('beforeprint', finish);
 document.addEventListener('visibilitychange', () => { if (document.hidden) finish(); });
 /* also turns motion on for people whose system asks for less of it: pressing the button is their choice */
 replay.addEventListener('click', () => {
