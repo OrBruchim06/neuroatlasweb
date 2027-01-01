@@ -111,11 +111,6 @@ addEventListener('keydown', e => {
   if (to !== null) { e.preventDefault(); go(to); }
 });
 
-main.addEventListener('pointermove', e => {
-  const v = viewers.get(cards[target]);
-  if (e.pointerType === 'mouse' && v?.M.scene && moving() && !lite && !total) v.aim((.5 - e.clientX / innerWidth) * 22, (e.clientY / innerHeight - .5) * 9);
-});
-
 let touch = null;
 main.addEventListener('touchstart', e => {
   const p = e.touches[0];
@@ -186,27 +181,31 @@ function label() {
     w.classList.toggle('on', i === target);
   });
 }
-/* once a scene is built it plays its story: a few rounds, then it rests on the last step */
+/* once built, a model keeps turning while its card is open, and some also act out a story */
 let told = 0;
 function hush() {
   cancelAnimationFrame(told); told = 0;
   const v = viewers.get(cards[target]);
-  if (v && STORIES[v.fig.dataset.model]) { v.reset(); v.ask(); $('.tale', v.fig).classList.remove('on'); }
+  if (v && STORIES[v.fig.dataset.model]) { v.reset(); v.ask(); $('.tale', v.fig)?.classList.remove('on'); }
 }
 function tell(card) {
-  const v = viewers.get(card), S = v && STORIES[v.fig.dataset.model];
-  if (!S) return;
-  const say = $('.tale', v.fig), all = $$('li', say);
-  let t = 0, was = performance.now(), round = 0;
-  say.classList.add('on');
+  const v = viewers.get(card);
+  if (!v || !moving()) return;
+  const S = STORIES[v.fig.dataset.model], say = $('.tale', v.fig), all = say ? $$('li', say) : [];
+  let t = 0, was = performance.now();
+  v.calm = !!say; v.busy = 0;
+  say?.classList.add('on');
   told = requestAnimationFrame(function play(now) {
     told = requestAnimationFrame(play);
-    if (now - was < (lite ? 75 : 30)) return;
-    t += Math.min(.2, (now - was) / 1000); was = now;
-    if (t >= S.length) { t = ++round < 4 ? 0 : S.length - .01; if (t) { cancelAnimationFrame(told); told = 0; } }
-    const s = S.steps.findLastIndex(q => t >= q[0]);
-    all.forEach((l, i) => l.classList.toggle('on', i === s));
-    S.at(v, t); v.draw(true);
+    if (now - was < (lite ? 48 : v.cost > 5 ? 30 : 14)) return;
+    const dt = Math.min(.2, (now - was) / 1000); t += dt; was = now;
+    v.orbit(dt);
+    if (S) {
+      const at = t % S.length, s = S.steps.findLastIndex(q => at >= q[0]);
+      all.forEach((l, i) => l.classList.toggle('on', i === s));
+      S.at(v, at);
+    } else if (v.busy === Infinity) return; /* being dragged: the drag draws it */
+    v.draw(true);
   });
 }
 function finish() {

@@ -23,9 +23,9 @@ a:hover{text-decoration-thickness:2px}
 #toast.show{opacity:1;visibility:visible;translate:-50% 0}
 
 /* page */
-nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;overflow-x:auto;scrollbar-width:none}
+nav{justify-content:safe center;position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;overflow-x:auto;scrollbar-width:none}
 nav::-webkit-scrollbar{display:none}
-nav a:first-child{margin-left:-9px}
+@media(max-width:700px){nav a:first-child{margin-left:-9px}}
 nav a{flex:none;padding:14px 9px 11px;font-size:17px;font-weight:700;text-decoration:none;border-bottom:4px solid transparent;color:var(--soft)}
 nav a:hover{color:var(--ink)}
 nav a.on{color:var(--ink);border-color:var(--c)}
@@ -151,7 +151,6 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
 /* lab: notebook paper behind the cards, equipment in them, and a row of wells that fill as cards are built */
 :root{--glass:#2a2140}
 .deck body{background:linear-gradient(var(--rule) 1px,transparent 1px) 0 0/100% 26px,linear-gradient(90deg,var(--rule) 1px,transparent 1px) 0 0/26px 100%,var(--stage);--rule:#9d8ad01a}
-.kit{height:72px;width:220px;margin:-14px 0 -16px auto;overflow:visible;flex:none}
 section>header{align-items:center}
 .now{display:flex;flex-direction:column}
 .bench{order:-1;height:clamp(180px,30vh,330px);border-radius:10px;overflow:hidden;margin-bottom:20px;--c:var(--temporal)}
@@ -171,9 +170,8 @@ section>header{align-items:center}
   }
 @media(max-width:700px){
   .deck #bar{flex-wrap:wrap}#wells{order:-1;margin-inline:calc((100% - 330px)/2)}
-  .kit{width:72px;height:40px;margin-block:-4px}header:has(button) .kit{display:none}
 }
-@media print{.kit,#wells{display:none!important}}
+@media print{#wells{display:none!important}}
 
 .deck #top{padding-block:8px}
 #top .ghost{list-style:none}#top .ghost li a{display:grid;text-decoration:none;padding:6px 0;line-height:1.35}#top .ghost li span{color:var(--soft)}
@@ -193,7 +191,7 @@ section>header{align-items:center}
   #education .scene{top:0;z-index:2;width:47%;mask-image:linear-gradient(90deg,transparent,#000 16%)}
   #education .body>*{max-width:55%}
   #research details,#publications .pubs{max-width:57%}#research .scene,#publications .scene{width:47%;mask-image:linear-gradient(90deg,transparent 4%,#000 16%)}
-  #leadership details{max-width:57%}#leadership .scene{width:54%}
+  #leadership details{max-width:57%}#leadership .scene{width:47%}
   #contact .scene{width:84%;top:41%;mask-image:none}
   #clinical .body>*{max-width:48%}#clinical .scene{width:56%}
   .deck .hours{padding-top:12px;gap:16px}.deck .hours b{font-size:clamp(44px,4.6vw,66px)}
@@ -296,7 +294,7 @@ html:not(.motion) *{transition:none!important}
 
 <section id="research" class="card" style="--c:var(--motor)">
   <figure class="scene told" data-model="knock" aria-hidden="true"><canvas></canvas><ol class="tale"><li>The gene is on. RNA polymerase copies it into RNA.</li><li>A guide RNA leads dCas9 to the matching spot on the DNA.</li><li>dCas9-KRAB blocks the gene, so far less RNA is made. The DNA is never cut.</li></ol></figure>
-  <header class="pad"><h2>Research</h2><svg class="kit" viewBox="0 0 220 72" role="img" aria-label="A pipette over a strip of PCR tubes" fill="none" stroke="#1f1430" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g class="part"><path d="M58 36h152" /><path d="M62 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M63.5 50h15l-5 14.500h-5z" fill="#62c4a3" stroke="none"/><path d="M86 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M87.5 50h15l-5 14.500h-5z" fill="#b592ea" stroke="none"/><path d="M110 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M111.5 50h15l-5 14.500h-5z" fill="#74aaf0" stroke="none"/></g><g class="part"><path d="M134 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M135.5 50h15l-5 14.500h-5z" fill="#f58a68" stroke="none"/><path d="M158 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M159.5 50h15l-5 14.500h-5z" fill="#f0708a" stroke="none"/><path d="M182 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M183.5 50h15l-5 14.500h-5z" fill="#efbd4f" stroke="none"/></g><g class="part"><g transform="rotate(-38 71 33)"><path d="M71 33l16-3v6z" fill="#fff"/><path d="M87 29.500h9v7h-9z" fill="#fff"/><path d="M96 26h30q5 0 5 7t-5 7H96z" fill="#7a86f2"/><path d="M131 33h8M139 29v8"/></g></g></svg><button type="button" data-all>Open all</button></header>
+  <header class="pad"><h2>Research</h2><button type="button" data-all>Open all</button></header>
   <div class="body pad">
     <details id="west">
       <summary><h3>Undergraduate Researcher</h3><span class="when">Jan 2026 – Aug 2026</span>
@@ -342,7 +340,7 @@ html:not(.motion) *{transition:none!important}
 
 <section id="publications" class="card" style="--c:var(--temporal)">
   <figure class="scene" data-model="dragonfly" aria-hidden="true"><canvas></canvas></figure>
-  <header class="pad"><h2>Publications</h2><svg class="kit" viewBox="0 0 220 72" role="img" aria-label="A gel with bands" fill="none" stroke="#1f1430" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g class="part"><rect x="20" y="3" width="196" height="66" rx="5" fill="#fff" fill-opacity=".72"/></g><g class="part"><rect x="32" y="12" width="20" height="3" rx="2" fill="#1f1430" stroke="none" opacity="0.5"/><rect x="32" y="20" width="20" height="3" rx="2" fill="#1f1430" stroke="none" opacity="0.6"/><rect x="32" y="29" width="20" height="4" rx="2" fill="#1f1430" stroke="none" opacity="0.9"/><rect x="32" y="39" width="20" height="3" rx="2" fill="#1f1430" stroke="none" opacity="0.6"/><rect x="32" y="48" width="20" height="3" rx="2" fill="#1f1430" stroke="none" opacity="0.5"/><rect x="32" y="58" width="20" height="3" rx="2" fill="#1f1430" stroke="none" opacity="0.4"/></g><g class="part"><rect x="66" y="29" width="20" height="6" rx="2" fill="#1f1430" stroke="none" opacity="1"/><rect x="96" y="29" width="20" height="5" rx="2" fill="#1f1430" stroke="none" opacity="0.55"/><rect x="96" y="48" width="20" height="4" rx="2" fill="#1f1430" stroke="none" opacity="0.45"/></g><g class="part"><rect x="126" y="29" width="20" height="4" rx="2" fill="#1f1430" stroke="none" opacity="0.3"/><rect x="126" y="48" width="20" height="6" rx="2" fill="#1f1430" stroke="none" opacity="0.85"/><rect x="156" y="48" width="20" height="7" rx="2" fill="#1f1430" stroke="none" opacity="1"/><rect x="186" y="20" width="20" height="4" rx="2" fill="#1f1430" stroke="none" opacity="0.5"/><rect x="186" y="48" width="20" height="5" rx="2" fill="#1f1430" stroke="none" opacity="0.7"/></g></svg></header>
+  <header class="pad"><h2>Publications</h2></header>
   <div class="body pad">
     <ul class="pubs">
       <li><time>2025</time><div><h3><a href="https://doi.org/10.1093/isd/ixaf027" target="_blank" rel="noopener">Newly sequenced genomes reveal patterns of gene family expansion in select dragonflies (Odonata: Anisoptera)</a></h3>
@@ -359,7 +357,7 @@ html:not(.motion) *{transition:none!important}
 
 <section id="skills" class="card" style="--c:var(--parietal)">
   <figure class="scene told" data-model="surgery" aria-hidden="true"><canvas></canvas><ol class="tale"><li>The mouse is asleep under anesthesia, with its head held still.</li><li>The arm lines the electrode up with an exact spot in the brain.</li><li>The electrode is lowered into the brain, and its signals show up on the screen.</li></ol></figure>
-  <header class="pad"><h2>Skills</h2><svg class="kit" viewBox="0 0 220 72" role="img" aria-label="A rack of test tubes" fill="none" stroke="#1f1430" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g class="part"><path d="M40 6h20M43 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M44.5 30h11v22a5.500 5.500 0 0 1-11 0z" fill="#f0708a" stroke="none"/><path d="M70 6h20M73 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M74.5 22h11v30a5.500 5.500 0 0 1-11 0z" fill="#62c4a3" stroke="none"/><path d="M100 6h20M103 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M104.5 38h11v14a5.500 5.500 0 0 1-11 0z" fill="#74aaf0" stroke="none"/></g><g class="part"><path d="M130 6h20M133 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M134.5 20h11v32a5.500 5.500 0 0 1-11 0z" fill="#efbd4f" stroke="none"/><path d="M160 6h20M163 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M164.5 36h11v16a5.500 5.500 0 0 1-11 0z" fill="#b592ea" stroke="none"/><path d="M190 6h20M193 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M194.5 27h11v25a5.500 5.500 0 0 1-11 0z" fill="#f58a68" stroke="none"/></g><g class="part"><path d="M26 28h194v9H26zM26 62h194v9H26z" fill="#fff"/><path d="M26 28v43M220 28v43"/></g></svg></header>
+  <header class="pad"><h2>Skills</h2></header>
   <div class="body pad">
     <p class="tip">Click an underlined skill to see where I used it.</p>
     <div class="skills">
@@ -416,7 +414,7 @@ html:not(.motion) *{transition:none!important}
 
 <section id="leadership" class="card" style="--c:var(--frontal)">
   <figure class="scene" data-model="stage" aria-hidden="true"><canvas></canvas></figure>
-  <header class="pad"><h2>Leadership</h2><svg class="kit" viewBox="0 0 220 72" role="img" aria-label="A culture dish with colonies" fill="none" stroke="#1f1430" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g class="part"><circle cx="166" cy="36" r="34" fill="#fff"/><circle cx="166" cy="36" r="28.500" fill="#fdebc8" stroke-width="2"/></g><g class="part"><circle cx="150" cy="26" r="7" fill="#f0708a" stroke-width="2"/><circle cx="172" cy="20" r="5" fill="#62c4a3" stroke-width="2"/><circle cx="186" cy="36" r="8" fill="#b592ea" stroke-width="2"/><circle cx="166" cy="44" r="6" fill="#efbd4f" stroke-width="2"/><circle cx="144" cy="46" r="5" fill="#74aaf0" stroke-width="2"/><circle cx="176" cy="56" r="4" fill="#f0708a" stroke-width="2"/></g><g class="part"><path d="M34 62L96 24" stroke-width="4"/><circle cx="103" cy="20" r="7"/></g></svg><button type="button" data-all>Open all</button></header>
+  <header class="pad"><h2>Leadership</h2><button type="button" data-all>Open all</button></header>
   <div class="body pad">
     <details>
       <summary><h3>Consulting Project Lead</h3><span class="when">Jan 2025 – Jan 2026</span><span class="org">TAMID Group at Duke University</span><i></i></summary>
@@ -461,9 +459,9 @@ html:not(.motion) *{transition:none!important}
 </div>
 
 <div id="toast" role="status"></div>
-<script src="js/models-data.js?v=7"></script>
-<script src="js/models.js?v=7"></script>
-<script src="js/stories.js?v=3"></script>
-<script src="js/resume.js?v=15"></script>
+<script src="js/models-data.js?v=10"></script>
+<script src="js/models.js?v=9"></script>
+<script src="js/stories.js?v=4"></script>
+<script src="js/resume.js?v=18"></script>
 </body>
 </html>

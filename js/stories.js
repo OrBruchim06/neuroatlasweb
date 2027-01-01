@@ -10,7 +10,26 @@ window.STORIES = (() => {
   const tag = (text, p, x, y, at) => ({ text, p, x, y, at });
   const RNA = [0, 1, 2, 3, 4, 5, 6, 7];
 
+  /* a monitor line: its points move up and down as the wave passes along it */
+  const line = (v, n, wave) => {
+    const p = part(v, n), base = p.flat ||= p.v.slice();
+    for (let i = 0; i < base.length; i += 3) if (base[i + 1] < -4.05) p.v[i + 2] = base[i + 2] + wave(base[i + 1]);
+  };
+  const bump = (p, at, w, h) => { const d = Math.abs(p - at) / w; return d < 1 ? h * (1 - d) * (1 - d) * (1 + 2 * d) : 0; };
+  const part1 = x => x - Math.floor(x);
+
   return {
+    /* operating room monitor: 70 beats a minute, with no captions */
+    theatre: {
+      length: 1e9, steps: [],
+      at(v, t) {
+        const beat = t * 70 / 60;
+        line(v, 'Heart rate', y => { const p = part1(y / 1.1 + beat); return bump(p, .2, .09, .07) - bump(p, .36, .05, .07) + bump(p, .42, .06, .5) - bump(p, .49, .05, .14) + bump(p, .68, .13, .12); });
+        line(v, 'Oxygen', y => { const p = part1(y / 1.1 + beat - .2); return bump(p, .35, .3, .3) + bump(p, .62, .2, .1) - .08; });
+        line(v, 'Breathing', y => .17 * Math.sin((y / 2.2 + t / 4) * 6.283));
+        part(v, 'Heart rate').glow = .35 * bump(part1(beat - 4 / 1.1), .42, .25, 1);
+      },
+    },
     /* CRISPR interference: dCas9-KRAB blocks a gene without cutting it */
     knock: {
       length: 18,

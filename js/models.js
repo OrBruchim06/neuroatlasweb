@@ -19,17 +19,13 @@ window.Viewer = class {
   /* prepared the first time it is needed, so the page opens quickly */
   get parts() { return this.ready || (this.ready = this.set(this.M.parts)); }
   get floor() { return this.low ?? (this.low = Math.min(...this.parts.map(p => p.lo[2]))); }
-  /* scenes behind a card lean a little as the mouse moves */
-  aim(x, y) {
-    this.goal = [this.M.yaw + x, this.M.pitch + y];
-    if (this.aiming) return;
-    this.aiming = true;
-    const go = () => {
-      const [a, b] = this.goal, e = a - this.yaw, f = b - this.pitch;
-      if (Math.abs(e) + Math.abs(f) < .15) { this.aiming = false; return; }
-      this.yaw += e * .14; this.pitch += f * .14; this.draw(true); requestAnimationFrame(go);
-    };
-    requestAnimationFrame(go);
+  /* once built, the camera keeps circling, a little slower than during the build.
+     Scenes with captions hold still, so their steps are easy to follow. */
+  orbit(dt) {
+    if (performance.now() < (this.busy || 0)) return;
+    const { yaw, pitch } = this.M, near = Math.min(1, dt * 1.5);
+    if (this.calm) { this.yaw += (yaw - this.yaw) * near; } else this.yaw = (this.yaw + 8 * dt) % 360;
+    this.pitch += (pitch - this.pitch) * near;
   }
   set(list) {
     const r = [];
@@ -337,7 +333,7 @@ window.Viewer = class {
     c.addEventListener('pointerdown', e => {
       if (e.button) return;
       c.setPointerCapture?.(e.pointerId);
-      last = [e.clientX, e.clientY, performance.now()]; moved = 0; this.held = true; this.glideId = null; this.vy = this.vp = 0;
+      last = [e.clientX, e.clientY, performance.now()]; moved = 0; this.held = true; this.glideId = null; this.vy = this.vp = 0; this.busy = Infinity;
     });
     c.addEventListener('pointermove', e => {
       if (!last) return;
@@ -350,7 +346,7 @@ window.Viewer = class {
     const up = e => {
       if (!last) return;
       const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, still = performance.now() - last[2] > 80;
-      last = null;
+      last = null; this.busy = performance.now() + 2500;
       if (moved < 5) {
         const b = [...this.balls].reverse().find(b => Math.hypot(b.x - x, b.y - y) < 12);
         if (b) b.d === 2 ? glide(this.yaw, b.s > 0 ? 88 : -80) : glide((b.d ? 90 : 0) + (b.s > 0 ? 0 : 180), 0);
@@ -367,11 +363,11 @@ window.Viewer = class {
       requestAnimationFrame(go);
     };
     c.addEventListener('pointerup', up);
-    c.addEventListener('pointercancel', () => { last = null; });
+    c.addEventListener('pointercancel', () => { last = null; this.busy = 0; });
     c.addEventListener('keydown', e => {
       const d = { ArrowLeft: [15, 0], ArrowRight: [-15, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }[e.key];
       if (!d || e.altKey || e.ctrlKey || e.metaKey) return;
-      e.preventDefault(); e.stopPropagation(); this.held = true;
+      e.preventDefault(); e.stopPropagation(); this.held = true; this.busy = performance.now() + 2500;
       glide(this.yaw + d[0], Math.max(-80, Math.min(88, this.pitch + d[1])));
     });
   }
