@@ -1,14 +1,12 @@
 'use strict';
-/* A small 3D viewer for low-power computers. It draws flat-shaded polygons on a 2D
-   canvas, so it needs no graphics card and no library, draws only when something
-   changes, and lowers its own resolution when a drawing takes too long. */
+/* A small 3D viewer for low-power computers. It shades every pixel itself, so it needs
+   no graphics card and no library. It draws only when something changes, lowers its
+   detail when a drawing takes too long, and sharpens the picture once it is still. */
 window.Viewer = class {
   constructor(fig, M) {
     this.fig = fig; this.canvas = fig.querySelector('canvas'); this.g = this.canvas.getContext('2d');
     this.M = M; this.yaw = M.yaw; this.pitch = M.pitch; this.vy = this.vp = 0; this.q = 1; this.cost = 0; this.raf = 0; this.turning = false;
-    this.parts = [];
-    for (const p of M.parts) for (const m of p.m ? [1, -1] : [1]) this.parts.push(this.load(p, m));
-    this.n = this.parts.reduce((s, p) => s + p.faces.length, 0);
+    this.ss = 1.5; this.parts = this.set(M.parts);
     this.floor = Math.min(...this.parts.map(p => p.lo[2]));
     this.proxies = this.parts.map((p, i) => {
       const el = document.createElement('i');
@@ -17,6 +15,12 @@ window.Viewer = class {
       return el;
     });
     this.input();
+  }
+  set(list) {
+    const r = [];
+    for (const p of list) for (const m of p.m ? [1, -1] : [1]) r.push(this.load(p, m));
+    this.smooth(r);
+    return r;
   }
   load(p, m) {
     const s = 1 / this.M.s, n = p.v.length / 3, v = new Float32Array(p.v.length), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
@@ -32,17 +36,45 @@ window.Viewer = class {
         x += (v[a + 1] - v[b + 1]) * (v[a + 2] + v[b + 2]); y += (v[a + 2] - v[b + 2]) * (v[a] + v[b]); z += (v[a] - v[b]) * (v[a + 1] + v[b + 1]);
       }
       const l = Math.hypot(x, y, z) || 1;
-      return { c, sh: sh / 100, ids, x: x / l, y: y / l, z3: z / l, z: 0, s: null, t: '' };
+      return { c, sh: sh / 100, ids, x: x / l, y: y / l, z: z / l };
     };
     /* inner walls are only needed while a part is away from its place */
-    const faces = p.f.map(face), walls = faces.concat((p.g || []).map(face));
-    /* every shade is prepared once, so drawing makes no strings */
+    const faces = p.f.map(face), walls = (p.g || []).map(face);
+    /* every shade is prepared once, as a ready-made pixel */
     const tones = p.c.map(h => {
       const k = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-      return Array.from({ length: 41 }, (_, i) => `rgb(${k.map(q => Math.min(255, Math.round(q * i / 32))).join()})`);
+      return Uint32Array.from({ length: 256 }, (_, i) => { const [r, g, b] = k.map(q => Math.min(255, Math.round(q * i / 200))); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; });
     });
-    return { name: p.m ? (m > 0 ? 'Left ' : 'Right ') + p.n.toLowerCase() : p.n, v, n, faces, walls, tones, lo, hi, text: p.t || [], bias: p.n === 'Windows' ? .5 : 0,
+    return { name: p.m ? (m > 0 ? 'Left ' : 'Right ') + p.n.toLowerCase() : p.n, v, n, faces, walls, tones, lo, hi, text: p.t || [],
       mid: lo.map((a, d) => (a + hi[d]) / 2), s: new Float32Array(n * 3), off: null, axis: 0, ang: 0, giz: null, glow: 0 };
+  }
+  /* corners share their light with the faces around them, except across sharp edges */
+  smooth(parts) {
+    const at = new Map(), key = (p, i) => { const v = p.v, k = this.M.s; return Math.round(v[i * 3] * k) + ',' + Math.round(v[i * 3 + 1] * k) + ',' + Math.round(v[i * 3 + 2] * k); };
+    const sharp = this.M.crease ?? .74;
+    for (const p of parts) for (const f of p.faces) { f.k = f.ids.map(i => key(p, i)); for (const k of f.k) { const l = at.get(k); l ? l.push(f) : at.set(k, [f]); } }
+    for (const p of parts) {
+      let n = 0;
+      for (const f of p.faces) n += f.ids.length - 2;
+      p.outer = n;
+      for (const f of p.walls) n += f.ids.length - 2;
+      const T = p.tri = new Uint16Array(n * 3), N = p.nor = new Float32Array(n * 12), K = p.col = new Uint8Array(n);
+      let t = 0;
+      for (const f of [...p.faces, ...p.walls]) {
+        const L = f.ids.map((_, i) => {
+          if (!f.k) return [f.x, f.y, f.z, f.sh];
+          let x = 0, y = 0, z = 0, h = 0, w = 0;
+          for (const o of at.get(f.k[i])) if (o.x * f.x + o.y * f.y + o.z * f.z > sharp) { x += o.x; y += o.y; z += o.z; h += o.sh; w++; }
+          const l = Math.hypot(x, y, z) || 1;
+          return [x / l, y / l, z / l, h / (w || 1)];
+        });
+        for (let i = 2; i < f.ids.length; i++, t++) {
+          [0, i - 1, i].forEach((j, e) => { T[t * 3 + e] = f.ids[j]; N.set(L[j], t * 12 + e * 4); });
+          K[t] = f.c;
+        }
+      }
+      p.faces.forEach(f => { delete f.k; });
+    }
   }
   fit() {
     const c = this.canvas, w = c.clientWidth, h = c.clientHeight, lite = document.documentElement.classList.contains('lite');
@@ -73,28 +105,35 @@ window.Viewer = class {
   }
   get reach() { return this.M.size * .15; }
 
-  /* steady: one of a run of frames, so the time between them shows how this computer copes */
-  draw(steady) {
-    cancelAnimationFrame(this.raf); this.raf = 0;
+  /* steady: one of a run of frames, so the time between them shows how this computer copes
+     still: nothing is moving, so take the time for a sharper picture */
+  draw(steady, still) {
+    cancelAnimationFrame(this.raf); this.raf = 0; clearTimeout(this.later);
     if (!this.canvas.clientWidth) return;
     const t0 = performance.now(), g = this.g, gap = t0 - this.was;
     this.was = steady ? t0 : 0;
     if (steady && gap < 250) this.pace = (this.pace || 16) * .9 + Math.min(90, gap) * .1;
-    if (this.pace > 30 || (this.cost > 12 && !this.light) || document.documentElement.classList.contains('lite')) { this.heavy = true; this.use(true); this.pace = 16; }
+    if (!still && (this.pace > 30 || (this.cost > 12 && !this.light) || document.documentElement.classList.contains('lite'))) { this.heavy = true; this.ss = 1; this.use(true); this.pace = 16; }
+    if (still) this.q = 1;
     this.fit(); this.camera();
-    const { ca, sa, ce, se, k, M } = this, cx = this.w / 2, cy = this.h / 2, list = this.list || (this.list = []);
+    const { ca, sa, ce, se, k, M } = this, cx = this.w / 2, cy = this.h / 2;
     g.setTransform(this.d, 0, 0, this.d, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
     const ink = this.ink || (this.ink = getComputedStyle(this.fig).color);
     this.grid(ink);
-    let n = 0;
+    /* the picture is made larger than shown, which smooths its edges */
+    const R = Math.min(this.d * (still ? 2 : this.ss), Math.max(this.d, (still ? 1500 : 1000) / this.w)), W = Math.round(this.w * R), H = Math.round(this.h * R);
+    if (!this.buf || this.buf.width !== W || this.buf.height !== H) {
+      this.buf = this.buf || document.createElement('canvas'); this.buf.width = W; this.buf.height = H;
+      this.bg = this.buf.getContext('2d'); this.img = this.bg.createImageData(W, H); this.px = new Uint32Array(this.img.data.buffer); this.zb = new Float32Array(W * H);
+    }
+    this.px.fill(0); this.zb.fill(-1e9); this.W = W; this.H = H;
     /* light from above the viewer's left shoulder, as a direction in the model */
     const lr = -.38, lu = .52, ld = .77, lf = ld * ce - lu * se;
-    const lx = lf * ca - lr * sa, ly = lf * sa + lr * ca, lz = lu * ce + ld * se;
-    /* layered models (the icon) have one true order, front to back */
-    const layer = M.stack ? (ca * ce > 0 ? 50 : -50) : 0;
+    const L = [lf * ca - lr * sa, lf * sa + lr * ca, lu * ce + ld * se];
+    const ghosts = [];
     for (let i = 0; i < this.parts.length; i++) {
-      const p = this.parts[i], v = p.v, s = p.s, o = p.off, wait = this.proxies[i].classList.contains('todo');
+      const p = this.parts[i], v = p.v, s = p.s, o = p.off, wait = this.proxies[i].classList.contains('todo'), z1 = wait ? 1 : R;
       const c = Math.cos(p.ang), q = Math.sin(p.ang), A = p.axis, B = (A + 1) % 3, C = (A + 2) % 3, m = p.mid, r = [0, 0, 0];
       for (let j = 0; j < v.length; j += 3) {
         let x = v[j], y = v[j + 1], z = v[j + 2];
@@ -106,54 +145,76 @@ window.Viewer = class {
         }
         x -= M.at[0]; y -= M.at[1]; z -= M.at[2];
         const f = x * ca + y * sa;
-        s[j] = cx + (y * ca - x * sa) * k; s[j + 1] = cy - (z * ce - f * se) * k; s[j + 2] = f * ce + z * se;
+        s[j] = (cx + (y * ca - x * sa) * k) * z1; s[j + 1] = (cy - (z * ce - f * se) * k) * z1; s[j + 2] = f * ce + z * se;
       }
-      if (wait) { g.globalAlpha = .1; g.fillStyle = ink; g.beginPath(); }
-      for (const f of o ? p.walls : p.faces) {
-        const I = f.ids, a = I[0] * 3, b = I[1] * 3;
-        let area = 0;
-        if (I.length === 3) { const e = I[2] * 3; area = (s[b] - s[a]) * (s[e + 1] - s[a + 1]) - (s[e] - s[a]) * (s[b + 1] - s[a + 1]); }
-        else for (let j = 0, l = I.length; j < l; j++) { const u = I[j] * 3, w = I[(j + 1) % l] * 3; area += s[u] * s[w + 1] - s[w] * s[u + 1]; }
-        if (area >= 0) continue;
-        if (wait) { this.trace(g, s, I); continue; }
-        let z = 0;
-        for (const j of I) z += s[j * 3 + 2];
-        f.z = z / I.length + p.bias + layer * i; f.s = s;
-        const li = f.x * lx + f.y * ly + f.z3 * lz;
-        f.t = p.tones[f.c][Math.min(40, Math.round(32 * (f.sh * (.6 + .56 * (li > 0 ? li : 0)) + p.glow)))];
-        list[n++] = f;
-      }
-      if (wait) { g.fill(); g.globalAlpha = 1; continue; }
-      for (const t of p.text) if (!o) {
-        const u = this.dir(...t.u), e = this.dir(0, 0, 1);
-        if (u[0] > 0) list[n++] = { text: t, u, e, at: this.spot(...t.p), z: this.spot(...t.p)[2] / k + 1.2 };
-      }
+      if (wait) { ghosts.push(p); continue; }
+      /* turn the light instead of every face of a turned part */
+      const l = L.slice();
+      if (o) { l[B] = L[B] * c + L[C] * q; l[C] = L[C] * c - L[B] * q; }
+      this.fill(p, l, o ? p.col.length : p.outer);
     }
-    list.length = n;
-    list.sort((a, b) => a.z - b.z);
-    g.lineWidth = .8; g.lineJoin = 'round';
-    let tone = '';
-    for (const f of list) {
-      if (f.text) {
-        const h = f.text.h / 20;
-        g.save(); g.transform(f.u[0] * h, f.u[1] * h, -f.e[0] * h, -f.e[1] * h, f.at[0], f.at[1]);
-        g.fillStyle = f.text.w; g.font = 'bold 27px Arial,sans-serif'; g.fillText(f.text.t, 0, 0); g.restore(); tone = '';
-        continue;
-      }
-      if (f.t !== tone) { tone = f.t; g.fillStyle = tone; g.strokeStyle = tone; }
-      /* the thin outline closes hairline gaps between neighbours */
-      g.beginPath(); this.trace(g, f.s, f.ids); g.fill(); g.stroke();
-    }
+    g.globalAlpha = .1; g.fillStyle = ink;
+    for (const p of ghosts) { g.beginPath(); this.trace(g, p); g.fill(); }
+    g.globalAlpha = 1;
+    this.bg.putImageData(this.img, 0, 0);
+    g.imageSmoothingQuality = 'high'; g.drawImage(this.buf, 0, 0, this.w, this.h);
+    for (const p of this.parts) if (!p.off && !ghosts.includes(p)) for (const t of p.text) this.paintText(t, R);
     for (let i = 0; i < this.parts.length; i++) if (this.parts[i].giz) this.gizmo(i);
     this.compass(ink);
-    /* drop resolution if this computer finds it heavy */
+    if (still) return;
+    /* drop detail if this computer finds it heavy */
     this.cost = this.cost * .9 + Math.min(40, performance.now() - t0) * .1;
-    if (this.cost > 14 && this.q > .55) { this.q *= .8; this.cost = 6; }
+    if (this.cost > 8 && this.ss > 1) { this.ss = 1; this.cost = 6; }
+    else if (this.cost > 14 && this.q > .55) { this.q *= .8; this.cost = 6; }
+    this.later = setTimeout(() => this.draw(false, true), 160);
   }
-  trace(g, s, I) {
-    g.moveTo(s[I[0] * 3], s[I[0] * 3 + 1]);
-    for (let j = 1; j < I.length; j++) g.lineTo(s[I[j] * 3], s[I[j] * 3 + 1]);
-    g.closePath();
+  /* fill a part's triangles row by row, nearest surface wins */
+  fill(p, l, count) {
+    const { tri: T, nor: N, col: K, s, tones, glow } = p, { px, zb, W, H } = this, lx = l[0], ly = l[1], lz = l[2];
+    const light = j => { const d = N[j] * lx + N[j + 1] * ly + N[j + 2] * lz, t = 200 * (N[j + 3] * (.56 + .6 * (d > 0 ? d : 0)) + glow); return t > 255 ? 255 : t; };
+    for (let t = 0; t < count; t++) {
+      const a = T[t * 3] * 3, b = T[t * 3 + 1] * 3, c = T[t * 3 + 2] * 3;
+      const ax = s[a], ay = s[a + 1], bx = s[b], by = s[b + 1], ex = s[c], ey = s[c + 1];
+      const D = (bx - ax) * (ey - ay) - (ex - ax) * (by - ay);
+      if (D >= 0) continue;
+      const y0 = Math.max(0, Math.ceil(Math.min(ay, by, ey) - .5)), y1 = Math.min(H - 1, Math.ceil(Math.max(ay, by, ey) - .5) - 1);
+      if (y0 > y1) continue;
+      const az = s[a + 2], u = s[b + 2] - az, w = s[c + 2] - az, ai = light(t * 12), m = light(t * 12 + 4) - ai, n = light(t * 12 + 8) - ai;
+      const zx = (u * (ey - ay) - w * (by - ay)) / D, zy = (w * (bx - ax) - u * (ex - ax)) / D;
+      const ix = (m * (ey - ay) - n * (by - ay)) / D, iy = (n * (bx - ax) - m * (ex - ax)) / D, tone = tones[K[t]];
+      const ab = (bx - ax) / (by - ay), be = (ex - bx) / (ey - by), ea = (ax - ex) / (ay - ey);
+      for (let y = y0; y <= y1; y++) {
+        const q = y + .5;
+        let l0 = 1e9, r0 = -1e9, x;
+        if (ay <= q !== by <= q) { x = ax + (q - ay) * ab; if (x < l0) l0 = x; if (x > r0) r0 = x; }
+        if (by <= q !== ey <= q) { x = bx + (q - by) * be; if (x < l0) l0 = x; if (x > r0) r0 = x; }
+        if (ey <= q !== ay <= q) { x = ex + (q - ey) * ea; if (x < l0) l0 = x; if (x > r0) r0 = x; }
+        const x0 = Math.max(0, Math.ceil(l0 - .5)), x1 = Math.min(W, Math.ceil(r0 - .5));
+        let z = az + (x0 + .5 - ax) * zx + (q - ay) * zy, i = ai + (x0 + .5 - ax) * ix + (q - ay) * iy;
+        for (let o = y * W + x0, e = y * W + x1; o < e; o++, z += zx, i += ix) if (z > zb[o]) { zb[o] = z; px[o] = tone[i < 0 ? 0 : i > 255 ? 255 : i | 0]; }
+      }
+    }
+  }
+  /* lettering on a side, unless it faces away or something is in front of it */
+  paintText(t, R) {
+    const g = this.g, u = this.dir(...t.u), e = this.dir(0, 0, 1), h = t.h / 20, n = Math.hypot(...t.u);
+    if (u[0] <= 0) return;
+    for (const a of [0, .5, 1]) {
+      const q = t.p.map((v, d) => v + t.u[d] / n * a * t.h * 4.6 + (d === 2 ? t.h * .4 : 0)), [x, y, z] = this.spot(...q);
+      const X = Math.round(x * R), Y = Math.round(y * R);
+      if (X >= 0 && Y >= 0 && X < this.W && Y < this.H && this.zb[Y * this.W + X] > z / this.k + .45) return;
+    }
+    const at = this.spot(...t.p);
+    g.save(); g.transform(u[0] * h, u[1] * h, -e[0] * h, -e[1] * h, at[0], at[1]);
+    g.fillStyle = t.w; g.font = 'bold 27px Arial,sans-serif'; g.fillText(t.t, 0, 0); g.restore();
+  }
+  /* outline of a part still to come */
+  trace(g, { tri: T, s, outer }) {
+    for (let t = 0; t < outer * 3; t += 3) {
+      const a = T[t] * 3, b = T[t + 1] * 3, c = T[t + 2] * 3;
+      if ((s[b] - s[a]) * (s[c + 1] - s[a + 1]) - (s[c] - s[a]) * (s[b + 1] - s[a + 1]) >= 0) continue;
+      g.moveTo(s[a], s[a + 1]); g.lineTo(s[b], s[b + 1]); g.lineTo(s[c], s[c + 1]); g.closePath();
+    }
   }
   line(a, b, c, w, alpha = 1) {
     const g = this.g;
@@ -213,7 +274,7 @@ window.Viewer = class {
     light = !!this.M.low && (light || !!this.heavy);
     if (!this.M.low || light === !!this.light) return;
     const sets = this.sets || (this.sets = { full: this.parts }), key = light ? 'low' : 'full';
-    if (!sets[key]) { sets[key] = []; for (const p of this.M.low) for (const m of p.m ? [1, -1] : [1]) sets[key].push(this.load(p, m)); }
+    if (!sets[key]) sets[key] = this.set(this.M.low);
     this.light = light; this.parts = sets[key]; this.cost = 0; this.pace = 16;
   }
   ask() { if (!this.raf) this.raf = requestAnimationFrame(() => this.draw()); }

@@ -110,7 +110,7 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
 .proj .txt p{font-size:clamp(19px,1.6vw,22px);line-height:1.45}
 .proj small{display:block;font-size:15px;line-height:1.4;color:var(--soft)}
 #contact{--c:var(--motor)}
-#top .body{display:grid;gap:34px 64px;align-content:center}
+#top .body{display:grid;gap:34px 64px;align-content:safe center}
 .now{margin-top:0}
 @media(min-width:900px){
   #top .body{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
@@ -389,8 +389,8 @@ html:not(.motion) *{transition:none!important}
 </div>
 
 <div id="toast" role="status"></div>
-<script src="js/models-data.js?v=1"></script>
-<script src="js/models.js?v=1"></script>
+<script src="js/models-data.js?v=2"></script>
+<script src="js/models.js?v=2"></script>
 <script src="js/resume.js?v=8"></script>
 </body>
 </html>
