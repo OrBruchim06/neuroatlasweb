@@ -12,7 +12,7 @@
   --motor:#f0708a;--frontal:#f58a68;--parietal:#efbd4f;--temporal:#b592ea;--occipital:#74aaf0;--cerebellum:#62c4a3;--brainstem:#dba679}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:52px;scroll-behavior:smooth}
+html{scroll-padding-top:52px}
 body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 "Times New Roman",Times,"Liberation Serif",serif;overflow-x:clip}
 h1,h2,h3,p,ul,figure{margin:0}
 a{color:inherit;text-underline-offset:3px;text-decoration-thickness:1px}
@@ -66,16 +66,7 @@ details>ul{padding:0 0 24px 1.15em;max-width:66ch}
 details li{padding-left:4px;margin-bottom:9px}details li::marker{color:var(--c)}
 details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box-shadow:0 0 0 10px color-mix(in srgb,var(--c) 28%,transparent)}
 
-.work{display:grid;gap:36px 28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));padding-top:20px}
-.work article:first-child{grid-column:1/-1}
-.work figure{height:200px;overflow:hidden;border-radius:10px;background:#1f1713}
-.work article:first-child figure{height:auto;aspect-ratio:850/430}
-.work img{width:100%;height:100%;object-fit:cover;display:block}
-#p-oral img{transform:scale(1.06);transform-origin:0 50%}
-.work h3{font-size:22px;font-weight:700;margin-top:15px;line-height:1.2}
-.work p{margin:6px 0 14px;max-width:62ch}
-.work small{display:block;font-size:15px;color:var(--soft);margin-top:10px;line-height:1.45}
-.work .doc{background:#26292e;position:relative}
+.proj .doc{background:#26292e;position:relative}
 .doc div{position:absolute;left:24%;right:12%;top:26px;bottom:-10px;background:#33373e;border-radius:3px;padding:26px 11%}
 .doc s{display:block;height:7px;border-radius:4px;background:#8b919c;margin-bottom:11px}
 .doc s:first-child{height:13px;width:55%;background:#e6e8ec;margin-bottom:17px}
@@ -95,41 +86,84 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
 .tip{padding-top:12px;color:var(--soft)}
 .hours b{display:block;font-size:46px;font-weight:700;line-height:1.1}
 .edu h3{font-size:24px;font-weight:700;margin-top:12px}.edu ul{padding-left:1.15em;margin-top:6px}.edu h4{margin:20px 0 0;font-size:17px}
-footer{background:var(--night);color:#fff;padding-block:40px 48px}
-footer h2{font-size:30px;font-weight:700}
-footer .btn{border-color:#fff;color:#fff}footer .btn:hover{background:#fff;color:var(--dark)}
-footer small{display:block;margin-top:30px;font-size:13.5px;color:#cbbfdd;max-width:68ch}
-
-@media(min-width:900px){
-  #top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 72px;align-items:end}
-  .now{margin-top:0}.now li a{grid-template-columns:minmax(0,1fr);gap:0;padding:12px 0}
-  .work article:first-child{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0 36px;align-items:center}
-  .work article:first-child h3{font-size:32px;margin-top:0}
-}
 @media(max-width:520px){
   summary .when{grid-column:1;grid-row:auto;padding:0}summary i{grid-row:1;align-self:start}
   .now li a,.pubs li{grid-template-columns:minmax(0,1fr)}
 }
-/* motion: .rise is added by script, so nothing stays hidden without it */
-@media(prefers-reduced-motion:no-preference){
-  html{interpolate-size:allow-keywords}
-  details::details-content{height:0;opacity:0;overflow:clip;transition:height .38s cubic-bezier(.3,.7,.2,1),opacity .3s,content-visibility .38s allow-discrete}
-  details[open]::details-content{height:auto;opacity:1}
-  details summary{transition:background-color .5s,box-shadow .5s}
-  .btn,nav a{transition:background-color .2s,color .2s,border-color .2s}
-  .work img{transition:transform .6s cubic-bezier(.2,.7,.2,1)}
-  .work figure:hover img{transform:scale(1.05)}
-  .work #p-oral figure:hover img{transform:scale(1.11)}
-  summary i{transition:transform .25s}summary:hover i{transform:scale(1.14)}
-  .rise{opacity:0}
-  .rise.in{animation:rise .65s cubic-bezier(.2,.7,.2,1) var(--d,0s) both}
-  details.rise.in{animation-name:fade}
-  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
-  @keyframes fade{from{opacity:0}to{opacity:1}}
+
+/* project cards */
+.proj .body{display:grid;gap:22px 40px;align-items:center}
+.proj figure{overflow:hidden;border-radius:10px;background:#1f1713;height:clamp(200px,34vw,420px)}
+.proj img{width:100%;height:100%;object-fit:cover;display:block}
+#p-oral img{transform:scale(1.06);transform-origin:0 50%}
+.proj .txt>*+*{margin-top:18px}
+.proj .txt p{font-size:clamp(19px,1.6vw,22px);line-height:1.45}
+.proj small{display:block;font-size:15px;line-height:1.4;color:var(--soft)}
+#contact{--c:var(--motor)}
+#top .body{display:grid;gap:34px 64px;align-content:center}
+.now{margin-top:0}
+@media(min-width:900px){
+  #top .body{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+  .now li a{grid-template-columns:minmax(0,1fr);gap:0;padding:11px 0}
+  .proj .body{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
-@media print{.rise{opacity:1!important;animation:none!important}#toast,nav,.btn,header button,.work figure,summary i{display:none!important}}
+
+/* deck: one card at a time on a curved strip. Without script the page is a normal vertical resume. */
+.deck{--stage:light-dark(#e6deef,#0d0716);--card:light-dark(#fff,#1b1129);overflow:clip}
+.deck body{height:100vh;height:100dvh;overflow:clip;background:var(--stage)}
+.deck #page{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.deck nav{background:none;border:0;padding-inline:max(18px,(100% - 1120px)/2)}
+.deck main{position:relative;overflow:clip;perspective:1700px;touch-action:pan-y}
+.deck .card{position:absolute;inset:10px 0 6px;margin:auto;width:min(1120px,84vw);background:var(--card);border-radius:18px;overflow:clip;display:flex;flex-direction:column;box-shadow:0 18px 50px #0003;backface-visibility:hidden}
+.deck .card>header{flex:none;padding-block:20px 16px}
+.deck .card .pad{padding-inline:clamp(20px,4vw,56px)}
+.deck .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding-block:16px 24px}
+.deck .card:not(.now-on){cursor:pointer}.deck .card:not(.now-on) *{pointer-events:none}
+.deck summary{padding:15px 0}
+.deck .edu,.deck .hours{font-size:clamp(19px,1.7vw,23px)}
+.deck .edu h3{font-size:clamp(32px,3.6vw,50px);line-height:1.1}.deck .edu h4{font-size:1em}
+.deck .hours b{font-size:clamp(50px,6.5vw,92px)}
+.deck .hours{padding-top:5vh}
+@media(min-width:900px){
+  .deck .skills{display:block;columns:3;column-gap:44px;padding-top:12px}
+  .deck .skills>div{break-inside:avoid;margin-bottom:18px}
+  .deck .skills li{padding:3px 0;font-size:17px;line-height:1.4}
+  .deck .skills h3{margin-bottom:4px}
+  .deck .pubs li{padding:14px 0}
+}
+#bar{display:none}
+.deck #bar{display:flex;align-items:center;justify-content:center;gap:10px;padding:4px 14px 10px;min-height:58px}
+#bar button{height:44px;min-width:44px;border:0;border-radius:99px;background:var(--card);color:var(--ink);font:700 17px/1 "Times New Roman",Times,serif;cursor:pointer;display:grid;place-items:center;padding:0 13px}
+#bar button:hover{background:var(--ink);color:var(--bg)}
+#bar button:disabled{opacity:.35;pointer-events:none}
+#count{min-width:4.2em;text-align:center;font-variant-numeric:tabular-nums}
+#replay{min-width:8.6em!important}
+
+/* the swarm never takes a click */
+#swarm{position:fixed;inset:0;z-index:20;pointer-events:none;overflow:clip}
+#swarm .cur{position:absolute;left:0;top:0;color:var(--a);transition:opacity .25s}
+#swarm .cur svg{display:block;width:20px;height:22px;filter:drop-shadow(0 1px 2px #0006)}
+#swarm .cur b{position:absolute;left:16px;top:18px;padding:1px 8px 2px;border-radius:9px;background:var(--a);color:var(--dark);font-size:14px;line-height:1.3}
+#swarm .box{position:absolute;left:0;top:0;border:1.5px solid var(--a);background:color-mix(in srgb,var(--a) 14%,transparent);transition:opacity .25s}
+#swarm .box i{position:absolute;right:-4px;bottom:-4px;width:7px;height:7px;background:#fff;border:1.5px solid var(--a)}
+.todo{opacity:0}
+
+.motion{interpolate-size:allow-keywords}
+.motion details::details-content{height:0;opacity:0;overflow:clip;transition:height .38s cubic-bezier(.3,.7,.2,1),opacity .3s,content-visibility .38s allow-discrete}
+.motion details[open]::details-content{height:auto;opacity:1}
+.motion .btn,.motion nav a,.motion #bar button{transition:background-color .2s,color .2s,border-color .2s}
+.motion summary{transition:background-color .5s,box-shadow .5s}
+.motion summary i{transition:transform .25s}.motion summary:hover i{transform:scale(1.14)}
+.motion .proj img{transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.motion .proj figure:hover img{transform:scale(1.05)}.motion #p-oral figure:hover img{transform:scale(1.11)}
+html:not(.motion) *{transition:none!important}
+@media print{
+  #toast,#swarm,#bar,nav,.btn,header button,figure,summary i{display:none!important}
+  html,body,main,.card,.body{position:static!important;height:auto!important;width:auto!important;overflow:visible!important;transform:none!important;visibility:visible!important;display:block!important;box-shadow:none!important}
+  .todo{opacity:1!important}
+}
 </style>
+<script>{const h=document.documentElement;h.classList.add('deck');let m=!matchMedia('(prefers-reduced-motion:reduce)').matches;try{m=m||localStorage.motion==='on'}catch{}h.classList.toggle('motion',m)}</script>
 </head>
 <body>
 <a class="skip" href="#education">Skip to resume</a>
@@ -142,9 +176,11 @@ footer small{display:block;margin-top:30px;font-size:13.5px;color:#cbbfdd;max-wi
   <a href="#skills" style="--c:var(--parietal)">Skills</a>
   <a href="#leadership" style="--c:var(--frontal)">Leadership</a>
   <a href="#clinical" style="--c:var(--brainstem)">Clinical</a>
+  <a href="#contact" style="--c:var(--motor)">Contact</a>
 </nav>
 <main>
-<div id="top" class="pad">
+<section id="top" class="card">
+<div class="body pad">
   <div>
   <h1>Or Bruchim</h1>
   <p class="lead">I study neuroscience at Duke, with a minor in chemistry. I’ve knocked down genes with CRISPRi, implanted electrodes in mice, and co-written papers on neurofeedback and dragonfly genomes. I also build software, including a 3D brain atlas.</p>
@@ -164,10 +200,11 @@ footer small{display:block;margin-top:30px;font-size:13.5px;color:#cbbfdd;max-wi
     </ul>
   </div>
 </div>
+</section>
 
-<section id="education" style="--c:var(--cerebellum)">
+<section id="education" class="card" style="--c:var(--cerebellum)">
   <header class="pad"><h2>Education</h2></header>
-  <div class="pad edu">
+  <div class="body pad edu">
     <h3>Duke University</h3>
     <p>B.S. Neuroscience, Minor in Chemistry. Expected May 2028.</p>
     <p>Study away at NYU Shanghai, Fall 2026.</p>
@@ -176,9 +213,9 @@ footer small{display:block;margin-top:30px;font-size:13.5px;color:#cbbfdd;max-wi
   </div>
 </section>
 
-<section id="research" style="--c:var(--motor)">
+<section id="research" class="card" style="--c:var(--motor)">
   <header class="pad"><h2>Research</h2><button type="button" data-all>Open all</button></header>
-  <div class="pad">
+  <div class="body pad">
     <details id="west">
       <summary><h3>Undergraduate Researcher</h3><span class="when">Jan 2026 – Aug 2026</span>
         <span class="org">West Laboratory, Department of Neurobiology, Duke University. PI: Anne E. West, MD, PhD</span>
@@ -221,40 +258,46 @@ footer small{display:block;margin-top:30px;font-size:13.5px;color:#cbbfdd;max-wi
   </div>
 </section>
 
-<section id="projects" style="--c:var(--occipital)">
-  <header class="pad"><h2>Projects</h2></header>
-  <div class="pad work">
-    <article id="p-atlas">
-      <figure><img src="img/atlas.jpg" alt="The Sectioned Brain atlas, with the lobes in separate colours and labelled"></figure>
-      <div><h3>The Sectioned Brain</h3>
-      <p>An interactive 3D brain atlas built from Allen Institute data. Go from lobes down to subnuclei, pull the regions apart, cut sections and trace pathways. It’s live, and I’m still working on it.</p>
+<section id="p-atlas" class="card proj" data-nav="projects" style="--c:var(--occipital)">
+  <header class="pad"><h2 id="projects">The Sectioned Brain</h2></header>
+  <div class="body pad">
+    <figure><img src="img/atlas.jpg" alt="The Sectioned Brain atlas, with the lobes in separate colours and labelled"></figure>
+    <div class="txt"><p>An interactive 3D brain atlas built from Allen Institute data. Go from lobes down to subnuclei, pull the regions apart, cut sections and trace pathways. It’s live, and I’m still working on it.</p>
       <a class="btn main" href="atlas.html" target="_blank" rel="noopener">Explore the atlas</a></div>
-    </article>
-    <article id="p-docs">
-      <figure class="doc" aria-hidden="true"><div><s></s><s></s><s></s><s></s><s></s><s></s><s></s></div><span><b>B</b><em>I</em><u>U</u><b>A</b></span></figure>
-      <h3>BetterDocs</h3>
-      <p>A free Chrome extension that gives Google Docs dark and light themes, a floating toolbar and a focus mode. No ads, analytics or account.</p>
-      <a class="btn" href="https://chromewebstore.google.com/detail/gaiokkcocajnahaaiedmhempcbfanobj" target="_blank" rel="noopener">Get BetterDocs</a>
-      <small>Google Docs is a trademark of Google LLC. BetterDocs is an independent project and is not made or endorsed by Google.</small>
-    </article>
-    <article id="p-archer">
-      <figure><img src="img/archer.jpg" alt="A white and orange Piper Archer parked on a ramp, rendered in 3D"></figure>
-      <h3>Archer in 3D</h3>
-      <p>A 3D Piper Archer to study from outside and from the pilot’s seat. Find the antennas, walk the preflight and practice checklist flows on the switches. Best on a computer.</p>
-      <a class="btn" href="archer-3d.html" target="_blank" rel="noopener">Open the airplane</a>
-    </article>
-    <article id="p-oral">
-      <figure><img src="img/oral.jpg" alt="The trainer’s airspeed indicator, used to practice speeds"></figure>
-      <h3>Archer oral trainer</h3>
-      <p>Practice for the private pilot oral exam: spaced review, a mock oral, emergency drills and a weight and balance lab.</p>
-      <a class="btn" href="pilot-oral-guide.html" target="_blank" rel="noopener">Open the trainer</a>
-    </article>
   </div>
 </section>
 
-<section id="publications" style="--c:var(--temporal)">
+<section id="p-docs" class="card proj" data-nav="projects" style="--c:var(--occipital)">
+  <header class="pad"><h2>BetterDocs</h2></header>
+  <div class="body pad">
+    <figure class="doc" aria-hidden="true"><div><s></s><s></s><s></s><s></s><s></s><s></s><s></s></div><span><b>B</b><em>I</em><u>U</u><b>A</b></span></figure>
+    <div class="txt"><p>A free Chrome extension that gives Google Docs dark and light themes, a floating toolbar and a focus mode. No ads, analytics or account.</p>
+      <a class="btn" href="https://chromewebstore.google.com/detail/gaiokkcocajnahaaiedmhempcbfanobj" target="_blank" rel="noopener">Get BetterDocs</a>
+      <small>Google Docs is a trademark of Google LLC. BetterDocs is an independent project and is not made or endorsed by Google.</small></div>
+  </div>
+</section>
+
+<section id="p-archer" class="card proj" data-nav="projects" style="--c:var(--occipital)">
+  <header class="pad"><h2>Archer in 3D</h2></header>
+  <div class="body pad">
+    <figure><img src="img/archer.jpg" alt="A white and orange Piper Archer parked on a ramp, rendered in 3D"></figure>
+    <div class="txt"><p>A 3D Piper Archer to study from outside and from the pilot’s seat. Find the antennas, walk the preflight and practice checklist flows on the switches. Best on a computer.</p>
+      <a class="btn" href="archer-3d.html" target="_blank" rel="noopener">Open the airplane</a></div>
+  </div>
+</section>
+
+<section id="p-oral" class="card proj" data-nav="projects" style="--c:var(--occipital)">
+  <header class="pad"><h2>Archer oral trainer</h2></header>
+  <div class="body pad">
+    <figure><img src="img/oral.jpg" alt="The trainer’s airspeed indicator, used to practice speeds"></figure>
+    <div class="txt"><p>Practice for the private pilot oral exam: spaced review, a mock oral, emergency drills and a weight and balance lab.</p>
+      <a class="btn" href="pilot-oral-guide.html" target="_blank" rel="noopener">Open the trainer</a></div>
+  </div>
+</section>
+
+<section id="publications" class="card" style="--c:var(--temporal)">
   <header class="pad"><h2>Publications</h2></header>
-  <div class="pad">
+  <div class="body pad">
     <ul class="pubs">
       <li><time>2025</time><div><h3><a href="https://doi.org/10.1093/isd/ixaf027" target="_blank" rel="noopener">Newly sequenced genomes reveal patterns of gene family expansion in select dragonflies (Odonata: Anisoptera)</a></h3>
         <p>Tolman, E. R., Beatty, C. D., Frandsen, P. B., Bush, J., <b>Bruchim, O. R.</b>, et al. <cite>Insect Systematics and Diversity</cite>, 9(4), 8.</p></div></li>
@@ -268,9 +311,9 @@ footer small{display:block;margin-top:30px;font-size:13.5px;color:#cbbfdd;max-wi
   </div>
 </section>
 
-<section id="skills" style="--c:var(--parietal)">
+<section id="skills" class="card" style="--c:var(--parietal)">
   <header class="pad"><h2>Skills</h2></header>
-  <div class="pad">
+  <div class="body pad">
     <p class="tip">Click an underlined skill to see where I used it.</p>
     <div class="skills">
       <div><h3>Molecular and cell biology</h3><ul>
@@ -287,9 +330,9 @@ footer small{display:block;margin-top:30px;font-size:13.5px;color:#cbbfdd;max-wi
   </div>
 </section>
 
-<section id="leadership" style="--c:var(--frontal)">
+<section id="leadership" class="card" style="--c:var(--frontal)">
   <header class="pad"><h2>Leadership</h2><button type="button" data-all>Open all</button></header>
-  <div class="pad">
+  <div class="body pad">
     <details>
       <summary><h3>Consulting Project Lead</h3><span class="when">Jan 2025 – Jan 2026</span><span class="org">TAMID Group at Duke University</span><i></i></summary>
       <ul><li>Led a team of four Duke students advising NeuroTrigger’s CEO on U.S. market expansion strategy.</li></ul>
@@ -307,21 +350,31 @@ footer small{display:block;margin-top:30px;font-size:13.5px;color:#cbbfdd;max-wi
   </div>
 </section>
 
-<section id="clinical" style="--c:var(--brainstem)">
+<section id="clinical" class="card" style="--c:var(--brainstem)">
   <header class="pad"><h2>Clinical exposure</h2></header>
-  <div class="pad"><div class="hours">
+  <div class="body pad"><div class="hours">
     <div><b>33 hours</b><p>Physician shadowing at Duke: neurosurgery, craniomaxillofacial surgery, psychiatry and TMS/ECT.</p></div>
     <div><b>19 hours</b><p>Physician shadowing in Shanghai: pediatric neurosurgery, pediatric neurosurgery clinic and neonatal surgery.</p></div>
   </div></div>
 </section>
+<section id="contact" class="card">
+  <header class="pad"><h2>Get in touch</h2></header>
+  <div class="body pad edu">
+    <h3>Say hello</h3>
+    <p>Click my email to copy it, or find me on LinkedIn.</p>
+    <div class="links"><a class="btn main" href="mailto:or.bruchim@duke.edu">or.bruchim@duke.edu</a><a class="btn" href="https://linkedin.com/in/orbruchim" target="_blank" rel="noopener">LinkedIn</a><a class="btn" href="#top">Back to the start</a></div>
+  </div>
+</section>
 </main>
-<footer class="pad">
-  <h2>Get in touch</h2>
-  <div class="links"><a class="btn" href="mailto:or.bruchim@duke.edu">or.bruchim@duke.edu</a><a class="btn" href="https://linkedin.com/in/orbruchim" target="_blank" rel="noopener">LinkedIn</a><a class="btn" href="#top">Back to top</a></div>
-</footer>
+<div id="bar">
+  <button id="prev" type="button" aria-label="Previous card">&#8592;</button>
+  <span id="count"></span>
+  <button id="next" type="button" aria-label="Next card">&#8594;</button>
+  <button id="replay" type="button">Replay build</button>
+</div>
 </div>
 
 <div id="toast" role="status"></div>
-<script src="js/resume.js?v=4"></script>
+<script src="js/resume.js?v=5"></script>
 </body>
 </html>
