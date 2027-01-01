@@ -43,5 +43,43 @@ function reveal(id) {
 }
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a) reveal(a.hash.slice(1)); });
 reveal(location.hash.slice(1));
+/* email links copy the address; if copying is blocked, the mail app opens instead */
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  /* older browsers */
+  const t = document.createElement('textarea');
+  t.value = text; t.readOnly = true; t.style.cssText = 'position:fixed;top:0;opacity:0';
+  document.body.append(t); t.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  t.remove();
+  return ok;
+}
+const toast = $('#toast');
+let toastTimer;
+for (const a of $$('a[href^="mailto:"]')) a.addEventListener('click', async e => {
+  e.preventDefault();
+  if (!await copy(a.href.slice(7))) { location.href = a.href; return; }
+  toast.textContent = '';
+  toast.classList.add('show');
+  toast.textContent = 'Email copied to clipboard';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+});
+
+/* ease content in the first time it is seen; neighbours follow one another */
+if (!still && 'IntersectionObserver' in window) {
+  const seen = new IntersectionObserver(list => {
+    list.filter(e => e.isIntersecting).forEach((e, i) => {
+      e.target.style.setProperty('--d', Math.min(i * .07, .35) + 's');
+      e.target.classList.add('in');
+      seen.unobserve(e.target);
+    });
+  }, { rootMargin: '0px 0px -6% 0px' });
+  for (const el of $$('#top h1,#top .lead,#top .links,.now li,section>header h2,details,.work article,.pubs li,.skills>div,.hours>div,.edu>*')) {
+    el.classList.add('rise');
+    seen.observe(el);
+  }
+}
 addEventListener('beforeprint', () => $$('details').forEach(d => d.open = true));
 }

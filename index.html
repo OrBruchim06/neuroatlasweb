@@ -20,6 +20,9 @@ a:hover{text-decoration-thickness:2px}
 :focus-visible{outline:3px solid var(--occipital);outline-offset:2px;border-radius:4px}
 .skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:9;background:var(--bg);padding:10px}
 
+#toast{position:fixed;left:50%;bottom:28px;z-index:10;translate:-50% 20px;padding:12px 22px;border-radius:99px;background:var(--cerebellum);color:var(--dark);font-weight:700;white-space:nowrap;box-shadow:0 6px 24px #0005;opacity:0;visibility:hidden;transition:opacity .2s,translate .2s,visibility .2s}
+#toast.show{opacity:1;visibility:visible;translate:-50% 0}
+
 /* page */
 nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;overflow-x:auto;scrollbar-width:none}
 nav::-webkit-scrollbar{display:none}
@@ -107,8 +110,25 @@ footer small{display:block;margin-top:30px;font-size:13.5px;color:#cbbfdd;max-wi
   summary .when{grid-column:1;grid-row:auto;padding:0}summary i{grid-row:1;align-self:start}
   .now li a,.pubs li{grid-template-columns:minmax(0,1fr)}
 }
+/* motion: .rise is added by script, so nothing stays hidden without it */
+@media(prefers-reduced-motion:no-preference){
+  html{interpolate-size:allow-keywords}
+  details::details-content{height:0;opacity:0;overflow:clip;transition:height .38s cubic-bezier(.3,.7,.2,1),opacity .3s,content-visibility .38s allow-discrete}
+  details[open]::details-content{height:auto;opacity:1}
+  details summary{transition:background-color .5s,box-shadow .5s}
+  .btn,nav a{transition:background-color .2s,color .2s,border-color .2s}
+  .work img{transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+  .work figure:hover img{transform:scale(1.05)}
+  .work #p-oral figure:hover img{transform:scale(1.11)}
+  summary i{transition:transform .25s}summary:hover i{transform:scale(1.14)}
+  .rise{opacity:0}
+  .rise.in{animation:rise .65s cubic-bezier(.2,.7,.2,1) var(--d,0s) both}
+  details.rise.in{animation-name:fade}
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
-@media print{nav,.btn,header button,.work figure,summary i{display:none!important}}
+@media print{.rise{opacity:1!important;animation:none!important}#toast,nav,.btn,header button,.work figure,summary i{display:none!important}}
 </style>
 </head>
 <body>
@@ -301,6 +321,7 @@ footer small{display:block;margin-top:30px;font-size:13.5px;color:#cbbfdd;max-wi
 </footer>
 </div>
 
-<script src="js/resume.js?v=2"></script>
+<div id="toast" role="status"></div>
+<script src="js/resume.js?v=4"></script>
 </body>
 </html>
