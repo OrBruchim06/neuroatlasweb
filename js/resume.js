@@ -24,8 +24,8 @@ function track() {
   if (scrollY > 40 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) now = 'clinical';
   setActive(now);
 }
-let queued = false;
-addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; track(); }); } }, { passive: true });
+addEventListener('scroll', track, { passive: true });
+addEventListener('scrollend', track);
 track();
 
 /* expanding entries */
