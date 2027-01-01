@@ -104,7 +104,7 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
 .part{transform-box:fill-box;transform-origin:center}
 /* dashed plan the swarm fits the parts onto */
 .plan *{fill:none!important;stroke:currentColor!important;stroke-width:1.5!important;stroke-dasharray:5 6;stroke-opacity:.45!important;vector-effect:non-scaling-stroke}
-#swarm .cur.click:after{content:"";position:absolute;left:-20px;top:-20px;width:40px;height:40px;border-radius:50%;border:3px solid var(--a);animation:click .32s ease-out both}
+#swarm .cur.click:after{content:"";position:absolute;left:-20px;top:-20px;width:40px;height:40px;border-radius:50%;border:3px solid var(--a);background:radial-gradient(var(--a) 22%,transparent 24%);animation:click .32s ease-out both}
 @keyframes click{from{transform:scale(.2);opacity:1}to{transform:scale(1.25);opacity:0}}
 .proj .txt>*+*{margin-top:18px}
 .proj .txt p{font-size:clamp(19px,1.6vw,22px);line-height:1.45}
@@ -149,11 +149,43 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
 #count{min-width:4.2em;text-align:center;font-variant-numeric:tabular-nums}
 #replay{min-width:8.6em!important}#bar [hidden]{display:none}@media(max-width:520px){.deck #bar{gap:5px;padding-inline:6px}#count{min-width:3.4em}#bar button{padding-inline:8px;font-size:15px}#replay{min-width:7.8em!important}}
 
+/* lab: notebook paper behind the cards, equipment in them, and a row of wells that fill as cards are built */
+:root{--glass:light-dark(#eaf3fb,#2a2140)}
+.deck body{background:linear-gradient(var(--rule) 1px,transparent 1px) 0 0/100% 26px,linear-gradient(90deg,var(--rule) 1px,transparent 1px) 0 0/26px 100%,var(--stage);--rule:light-dark(#6d5a9a24,#9d8ad01a)}
+.kit{height:72px;width:220px;margin:-14px 0 -16px auto;overflow:visible;flex:none}
+section>header{align-items:center}
+.now{display:flex;flex-direction:column}
+.bench{order:-1;height:clamp(180px,30vh,330px);border-radius:10px;overflow:hidden;margin-bottom:20px;--c:var(--temporal)}
+.gear svg{display:block;width:100%;height:100%;overflow:visible}
+.gear{height:clamp(170px,34vh,330px);margin-top:26px}
+.edu,.hours+*{position:relative}
+.heart{height:auto;max-width:1000px}
+.motion .now-on .ecg{stroke-dasharray:1;animation:trace 2.6s linear both}
+@keyframes trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+#count{position:absolute;width:1px;min-width:0!important;height:1px;overflow:hidden;clip-path:inset(50%)}
+#wells{display:flex;gap:5px;padding:6px 9px;border:1.5px solid var(--line);border-radius:4px 14px 14px 4px;background:var(--card)}
+#bar #wells button{min-width:0;width:22px;height:22px;padding:0;border-radius:50%;background:linear-gradient(0deg,var(--w) var(--f,0%),transparent var(--f,0%)),var(--stage);box-shadow:inset 0 0 0 1.5px var(--soft);position:relative}
+#bar #wells button::after{content:"";position:absolute;inset:-8px -3px}
+#bar #wells button.on{outline:2.5px solid var(--ink);outline-offset:1.5px}
+@media(min-width:900px){
+  .now li a{padding:6px 0;line-height:1.35}
+  .edu .gear{position:absolute;right:clamp(20px,5vw,70px);top:50%;translate:0 -50%;margin:0;width:38%;height:min(340px,72%)}
+  .edu>:not(figure){max-width:56%}
+}
+@media(max-width:700px){
+  .deck #bar{flex-wrap:wrap}#wells{order:-1;margin-inline:calc((100% - 330px)/2)}
+  .kit{width:72px;height:40px;margin-block:-4px}header:has(button) .kit{display:none}
+}
+@media print{.kit,#wells{display:none!important}}
+
+.deck #top{padding-block:8px}
+#top .ghost{list-style:none}#top .ghost li a{display:grid;text-decoration:none;padding:6px 0;line-height:1.35}#top .ghost li span{color:var(--soft)}
+
 /* the swarm never takes a click */
 #swarm{position:fixed;inset:0;z-index:20;pointer-events:none;overflow:clip}
 #swarm .cur{position:absolute;left:0;top:0;color:var(--a);transition:opacity .25s}
-#swarm .cur svg{display:block;width:20px;height:22px}
-#swarm .cur b{white-space:nowrap;position:absolute;left:16px;top:18px;padding:1px 8px 2px;border-radius:9px;background:var(--a);color:var(--dark);font-size:14px;line-height:1.3}
+#swarm .cur svg{display:block;width:58px;height:58px;overflow:visible;filter:drop-shadow(0 2px 2px #0006)}
+#swarm .cur b{white-space:nowrap;position:absolute;left:38px;top:40px;padding:1px 8px 2px;border-radius:9px;background:var(--a);color:var(--dark);font-size:14px;line-height:1.3}
 #swarm .box{position:absolute;left:0;top:0;border:1.5px solid var(--a);background:color-mix(in srgb,var(--a) 14%,transparent);transition:opacity .25s}
 #swarm .box i{position:absolute;right:-4px;bottom:-4px;width:7px;height:7px;background:#fff;border:1.5px solid var(--a)}
 .todo{opacity:0}
@@ -212,6 +244,7 @@ html:not(.motion) *{transition:none!important}
       <li><a href="#p-archer"><b>Archer in 3D</b><span>A Piper Archer you can walk around and sit in</span></a></li>
       <li><a href="#p-oral"><b>Archer oral trainer</b><span>Practice for the private pilot oral exam</span></a></li>
     </ul>
+    <figure class="art bench" data-model="bench"><canvas tabindex="0" role="img" aria-label="A 3D lab bench with a microscope, tube rack, flask, culture dish and pipette. Arrow keys turn it."></canvas><figcaption>Drag to spin</figcaption></figure>
   </div>
 </div>
 </section>
@@ -224,11 +257,12 @@ html:not(.motion) *{transition:none!important}
     <p>Study away at NYU Shanghai, Fall 2026.</p>
     <h4>Relevant coursework</h4>
     <ul><li>Pharmacology &amp; Toxicology (graduate course)</li><li>Integrative Neuroscience Laboratory</li><li>Cell &amp; Molecular Neurobiology</li><li>Psychedelics as Medicine</li></ul>
+    <figure class="gear flasks"><svg viewBox="0 0 420 340" role="img" aria-label="Glassware: a flask, a beaker and a test tube" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><g class="part"><path d="M12 326h396" stroke-width="7"/></g><g class="part"><path d="M98 40h64M108 40v92L36 296q-8 26 18 26h152q26 0 18-26L152 132V40" fill="var(--glass)"/><path d="M76 216h108l34 82q5 16-12 17H54q-17-1-12-17z" fill="#62c4a3" stroke="none"/></g><g class="part"><path d="M250 168h124M262 168v134q0 20 20 20h66q20 0 20-20V168" fill="var(--glass)"/><path d="M265 236h100v64q0 17-17 17h-66q-17 0-17-17z" fill="#f0708a" stroke="none"/><path d="M344 196h24M352 220h16M344 268h24M352 292h16" stroke-width="3.500"/></g><g class="part"><circle cx="118" cy="196" r="9" stroke-width="3.500"/><circle cx="140" cy="168" r="6" stroke-width="3.500"/><circle cx="122" cy="140" r="5" stroke-width="3.500"/><circle cx="108" cy="258" r="10" stroke-width="3.500"/><circle cx="156" cy="276" r="7" stroke-width="3.500"/></g><g class="part"><path d="M322 222L372 30" stroke-width="7" stroke="#b592ea"/></g></svg></figure>
   </div>
 </section>
 
 <section id="research" class="card" style="--c:var(--motor)">
-  <header class="pad"><h2>Research</h2><button type="button" data-all>Open all</button></header>
+  <header class="pad"><h2>Research</h2><svg class="kit" viewBox="0 0 220 72" role="img" aria-label="A pipette over a strip of PCR tubes" fill="none" stroke="#1f1430" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g class="part"><path d="M58 36h152" /><path d="M62 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M63.5 50h15l-5 14.500h-5z" fill="#62c4a3" stroke="none"/><path d="M86 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M87.5 50h15l-5 14.500h-5z" fill="#b592ea" stroke="none"/><path d="M110 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M111.5 50h15l-5 14.500h-5z" fill="#74aaf0" stroke="none"/></g><g class="part"><path d="M134 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M135.5 50h15l-5 14.500h-5z" fill="#f58a68" stroke="none"/><path d="M158 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M159.5 50h15l-5 14.500h-5z" fill="#f0708a" stroke="none"/><path d="M182 36h18v12l-6 18h-6l-6-18z" fill="#fff"/><path d="M183.5 50h15l-5 14.500h-5z" fill="#efbd4f" stroke="none"/></g><g class="part"><g transform="rotate(-38 71 33)"><path d="M71 33l16-3v6z" fill="#fff"/><path d="M87 29.500h9v7h-9z" fill="#fff"/><path d="M96 26h30q5 0 5 7t-5 7H96z" fill="#7a86f2"/><path d="M131 33h8M139 29v8"/></g></g></svg><button type="button" data-all>Open all</button></header>
   <div class="body pad">
     <details id="west">
       <summary><h3>Undergraduate Researcher</h3><span class="when">Jan 2026 – Aug 2026</span>
@@ -273,7 +307,7 @@ html:not(.motion) *{transition:none!important}
 </section>
 
 <section id="publications" class="card" style="--c:var(--temporal)">
-  <header class="pad"><h2>Publications</h2></header>
+  <header class="pad"><h2>Publications</h2><svg class="kit" viewBox="0 0 220 72" role="img" aria-label="A gel with bands" fill="none" stroke="#1f1430" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g class="part"><rect x="20" y="3" width="196" height="66" rx="5" fill="#fff" fill-opacity=".72"/></g><g class="part"><rect x="32" y="12" width="20" height="3" rx="2" fill="#1f1430" stroke="none" opacity="0.5"/><rect x="32" y="20" width="20" height="3" rx="2" fill="#1f1430" stroke="none" opacity="0.6"/><rect x="32" y="29" width="20" height="4" rx="2" fill="#1f1430" stroke="none" opacity="0.9"/><rect x="32" y="39" width="20" height="3" rx="2" fill="#1f1430" stroke="none" opacity="0.6"/><rect x="32" y="48" width="20" height="3" rx="2" fill="#1f1430" stroke="none" opacity="0.5"/><rect x="32" y="58" width="20" height="3" rx="2" fill="#1f1430" stroke="none" opacity="0.4"/></g><g class="part"><rect x="66" y="29" width="20" height="6" rx="2" fill="#1f1430" stroke="none" opacity="1"/><rect x="96" y="29" width="20" height="5" rx="2" fill="#1f1430" stroke="none" opacity="0.55"/><rect x="96" y="48" width="20" height="4" rx="2" fill="#1f1430" stroke="none" opacity="0.45"/></g><g class="part"><rect x="126" y="29" width="20" height="4" rx="2" fill="#1f1430" stroke="none" opacity="0.3"/><rect x="126" y="48" width="20" height="6" rx="2" fill="#1f1430" stroke="none" opacity="0.85"/><rect x="156" y="48" width="20" height="7" rx="2" fill="#1f1430" stroke="none" opacity="1"/><rect x="186" y="20" width="20" height="4" rx="2" fill="#1f1430" stroke="none" opacity="0.5"/><rect x="186" y="48" width="20" height="5" rx="2" fill="#1f1430" stroke="none" opacity="0.7"/></g></svg></header>
   <div class="body pad">
     <ul class="pubs">
       <li><time>2025</time><div><h3><a href="https://doi.org/10.1093/isd/ixaf027" target="_blank" rel="noopener">Newly sequenced genomes reveal patterns of gene family expansion in select dragonflies (Odonata: Anisoptera)</a></h3>
@@ -289,7 +323,7 @@ html:not(.motion) *{transition:none!important}
 </section>
 
 <section id="skills" class="card" style="--c:var(--parietal)">
-  <header class="pad"><h2>Skills</h2></header>
+  <header class="pad"><h2>Skills</h2><svg class="kit" viewBox="0 0 220 72" role="img" aria-label="A rack of test tubes" fill="none" stroke="#1f1430" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g class="part"><path d="M40 6h20M43 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M44.5 30h11v22a5.500 5.500 0 0 1-11 0z" fill="#f0708a" stroke="none"/><path d="M70 6h20M73 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M74.5 22h11v30a5.500 5.500 0 0 1-11 0z" fill="#62c4a3" stroke="none"/><path d="M100 6h20M103 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M104.5 38h11v14a5.500 5.500 0 0 1-11 0z" fill="#74aaf0" stroke="none"/></g><g class="part"><path d="M130 6h20M133 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M134.5 20h11v32a5.500 5.500 0 0 1-11 0z" fill="#efbd4f" stroke="none"/><path d="M160 6h20M163 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M164.5 36h11v16a5.500 5.500 0 0 1-11 0z" fill="#b592ea" stroke="none"/><path d="M190 6h20M193 6v46a7 7 0 0 0 14 0V6" fill="#fff"/><path d="M194.5 27h11v25a5.500 5.500 0 0 1-11 0z" fill="#f58a68" stroke="none"/></g><g class="part"><path d="M26 28h194v9H26zM26 62h194v9H26z" fill="#fff"/><path d="M26 28v43M220 28v43"/></g></svg></header>
   <div class="body pad">
     <p class="tip">Click an underlined skill to see where I used it.</p>
     <div class="skills">
@@ -345,7 +379,7 @@ html:not(.motion) *{transition:none!important}
 </section>
 
 <section id="leadership" class="card" style="--c:var(--frontal)">
-  <header class="pad"><h2>Leadership</h2><button type="button" data-all>Open all</button></header>
+  <header class="pad"><h2>Leadership</h2><svg class="kit" viewBox="0 0 220 72" role="img" aria-label="A culture dish with colonies" fill="none" stroke="#1f1430" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g class="part"><circle cx="166" cy="36" r="34" fill="#fff"/><circle cx="166" cy="36" r="28.500" fill="#fdebc8" stroke-width="2"/></g><g class="part"><circle cx="150" cy="26" r="7" fill="#f0708a" stroke-width="2"/><circle cx="172" cy="20" r="5" fill="#62c4a3" stroke-width="2"/><circle cx="186" cy="36" r="8" fill="#b592ea" stroke-width="2"/><circle cx="166" cy="44" r="6" fill="#efbd4f" stroke-width="2"/><circle cx="144" cy="46" r="5" fill="#74aaf0" stroke-width="2"/><circle cx="176" cy="56" r="4" fill="#f0708a" stroke-width="2"/></g><g class="part"><path d="M34 62L96 24" stroke-width="4"/><circle cx="103" cy="20" r="7"/></g></svg><button type="button" data-all>Open all</button></header>
   <div class="body pad">
     <details>
       <summary><h3>Consulting Project Lead</h3><span class="when">Jan 2025 – Jan 2026</span><span class="org">TAMID Group at Duke University</span><i></i></summary>
@@ -369,7 +403,7 @@ html:not(.motion) *{transition:none!important}
   <div class="body pad"><div class="hours">
     <div><b>33 hours</b><p>Physician shadowing at Duke: neurosurgery, craniomaxillofacial surgery, psychiatry and TMS/ECT.</p></div>
     <div><b>19 hours</b><p>Physician shadowing in Shanghai: pediatric neurosurgery, pediatric neurosurgery clinic and neonatal surgery.</p></div>
-  </div></div>
+  </div><figure class="gear heart"><svg viewBox="0 0 1000 230" role="img" aria-label="A heart trace on chart paper and a stethoscope" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><g class="part"><rect x="240" y="18" width="756" height="194" rx="8" fill="#fdeef0" stroke="none"/><g stroke="#f3b9c4" stroke-width="1.500"><path d="M267 18v194"/><path d="M294 18v194"/><path d="M321 18v194"/><path d="M348 18v194"/><path d="M375 18v194"/><path d="M402 18v194"/><path d="M429 18v194"/><path d="M456 18v194"/><path d="M483 18v194"/><path d="M510 18v194"/><path d="M537 18v194"/><path d="M564 18v194"/><path d="M591 18v194"/><path d="M618 18v194"/><path d="M645 18v194"/><path d="M672 18v194"/><path d="M699 18v194"/><path d="M726 18v194"/><path d="M753 18v194"/><path d="M780 18v194"/><path d="M807 18v194"/><path d="M834 18v194"/><path d="M861 18v194"/><path d="M888 18v194"/><path d="M915 18v194"/><path d="M942 18v194"/><path d="M969 18v194"/><path d="M240 45.7h756"/><path d="M240 73.4h756"/><path d="M240 101.1h756"/><path d="M240 128.8h756"/><path d="M240 156.5h756"/><path d="M240 184.2h756"/></g></g><g class="part"><path class="ecg" pathLength="1" d="M250 128l26 0q8-16 16 0l14 0 6 8 10-74 12 98 8-32 16 0q12-26 26 0l26 0l26 0q8-16 16 0l14 0 6 8 10-74 12 98 8-32 16 0q12-26 26 0l26 0l26 0q8-16 16 0l14 0 6 8 10-74 12 98 8-32 16 0q12-26 26 0l26 0l26 0q8-16 16 0l14 0 6 8 10-74 12 98 8-32 16 0q12-26 26 0l26 0L986 128" stroke="#1f1430" stroke-width="5"/></g><g class="part"><path d="M30 22q-14 2-12 18 4 62 50 66 46-4 50-66 2-16-12-18" stroke-width="8"/><path d="M68 106v34q0 62 56 62 50 0 50-50v-12" stroke-width="8" stroke="#74aaf0"/></g><g class="part"><circle cx="174" cy="116" r="27" fill="var(--glass)"/><circle cx="174" cy="116" r="14" fill="#dba679" stroke-width="3.500"/></g></svg></figure></div>
 </section>
 <section id="contact" class="card">
   <header class="pad"><h2>Get in touch</h2></header>
@@ -377,12 +411,13 @@ html:not(.motion) *{transition:none!important}
     <h3>Say hello</h3>
     <p>Click my email to copy it, or find me on LinkedIn.</p>
     <div class="links"><a class="btn main" href="mailto:or.bruchim@duke.edu">or.bruchim@duke.edu</a><a class="btn" href="https://linkedin.com/in/orbruchim" target="_blank" rel="noopener">LinkedIn</a><a class="btn" href="#top">Back to the start</a></div>
+    <figure class="gear vial"><svg viewBox="0 0 420 340" role="img" aria-label="A labelled sample tube" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><g class="part"><path d="M136 84v132l56 104q18 16 36 0l56-104V84z" fill="var(--glass)"/><path d="M139 206h142v8l-55 102q-16 12-32 0L139 214z" fill="#f0708a" stroke="none"/></g><g class="part"><path d="M122 62h176v22H122z" fill="#f0708a"/></g><g class="part"><path d="M298 66q46-4 40-34-4-22-30-20H150q-18 0-18 18v8h160" fill="#f0708a"/></g><g class="part"><rect x="146" y="106" width="128" height="76" rx="4" fill="#fff" stroke="none"/><path d="M160 130h72M160 148h98M160 166h50" stroke="#1f1430" stroke-width="5"/></g></svg></figure>
   </div>
 </section>
 </main>
 <div id="bar">
   <button id="prev" type="button" aria-label="Previous card">&#8592;</button>
-  <span id="count"></span>
+  <span id="count"></span><div id="wells"></div>
   <button id="next" type="button" aria-label="Next card">&#8594;</button>
   <button id="replay" type="button">Replay build</button>
   <button id="still" type="button" hidden>Stop motion</button>
@@ -390,8 +425,8 @@ html:not(.motion) *{transition:none!important}
 </div>
 
 <div id="toast" role="status"></div>
-<script src="js/models-data.js?v=3"></script>
+<script src="js/models-data.js?v=5"></script>
 <script src="js/models.js?v=3"></script>
-<script src="js/resume.js?v=10"></script>
+<script src="js/resume.js?v=11"></script>
 </body>
 </html>
