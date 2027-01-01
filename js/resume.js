@@ -8,13 +8,26 @@ const root = document.documentElement, main = $('main'), cards = $$('.card'), na
 const moving = () => root.classList.contains('motion');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+/* ---- 3D pictures ---- */
+const viewers = new Map();
+for (const fig of $$('[data-model]')) viewers.set(fig.closest('.card'), new Viewer(fig, MODELS[fig.dataset.model]));
+/* only the current card and its neighbours are ever drawn */
+const paint = () => cards.forEach((c, i) => { if (Math.abs(i - target) < 2) viewers.get(c)?.ask(); });
+
 /* ---- deck ---- */
+/* if this computer cannot keep up while cards move, switch to a plainer look */
+let lite = false, slow = 0;
+function pace(ms) {
+  if (lite || document.hidden || ms > 250) return;
+  slow = slow * .85 + ms * .15;
+  if (slow > 36) { lite = true; root.classList.add('lite'); draw(); paint(); }
+}
 let pos = 0, vel = 0, target = -1, step = 1, raf = 0, last = 0;
 const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
 
 function layout() { step = cards[0].offsetWidth + Math.max(14, innerWidth * .018); draw(); }
 function draw() {
-  const tilt = innerWidth < 700 ? 7 : 13;
+  const tilt = lite ? 0 : innerWidth < 700 ? 7 : 13;
   cards.forEach((c, i) => {
     const d = i - pos, far = Math.abs(d) > 1.95;
     c.style.visibility = far ? 'hidden' : 'visible';
@@ -26,6 +39,7 @@ function draw() {
 function tick(now) {
   raf = 0;
   /* critically damped spring: starts softly, settles without overshoot */
+  pace(now - last);
   let dt = Math.min(.25, (now - last) / 1000); last = now;
   for (; dt > 0; dt -= .008) { const h = Math.min(.008, dt); vel += ((target - pos) * 120 - vel * 21.9) * h; pos += vel * h; }
   if (Math.abs(target - pos) < .0008 && Math.abs(vel) < .01) { pos = target; vel = 0; }
@@ -51,7 +65,7 @@ function go(i, jump) {
     try { history.replaceState(null, '', i ? '#' + c.id : location.pathname + location.search); } catch {}
   }
   if (jump || !moving()) { pos = target; vel = 0; draw(); } else wake();
-  if (changed) build(cards[i]);
+  if (changed) { paint(); build(cards[i]); }
 }
 /* open the card that holds an id, and the entry itself if it is one */
 function show(id, jump) {
@@ -100,6 +114,7 @@ addEventListener('keydown', e => {
 let touch = null;
 main.addEventListener('touchstart', e => {
   const p = e.touches[0];
+  if (e.target.closest('canvas')) { touch = null; return; }
   touch = e.touches.length > 1 ? null : { x: p.clientX, y: p.clientY, t: performance.now(), base: pos, up: canScroll(-1), down: canScroll(1), axis: '' };
 }, { passive: true });
 main.addEventListener('touchmove', e => {
@@ -130,30 +145,32 @@ document.addEventListener('click', e => {
 $('#prev').addEventListener('click', () => go(target - 1));
 $('#next').addEventListener('click', () => go(target + 1));
 addEventListener('hashchange', () => show(location.hash.slice(1)));
-addEventListener('resize', layout);
+addEventListener('resize', () => { layout(); paint(); });
 
 /* ---- swarm ---- */
-const UNITS = 'header h2,header button,h1,.lead,.links a,.now h2,.now li,figure,.txt>*,details,.pubs li,.tip,.skills>div,.hours>div,.edu>h3,.edu>p,.edu>h4,.edu>ul';
+const UNITS = 'header h2,header button,h1,.lead,.links a,.now h2,.now li,figure,.part,.p3,.txt>*,details,.pubs li,.tip,.skills>div,.hours>div,.edu>h3,.edu>p,.edu>h4,.edu>ul';
 const swarm = document.createElement('div'), replay = $('#replay');
 swarm.id = 'swarm'; swarm.setAttribute('aria-hidden', 'true'); document.body.append(swarm);
 const agents = [['Axon', 'motor'], ['Dendrite', 'occipital'], ['Synapse', 'parietal'], ['Soma', 'temporal'], ['Glia', 'cerebellum'], ['Myelin', 'frontal'], ['Vesicle', 'brainstem']].map(([name, c]) => {
   swarm.insertAdjacentHTML('beforeend', `<div class="box" style="--a:var(--${c});opacity:0"><i></i></div><div class="cur" style="--a:var(--${c});opacity:0"><svg viewBox="0 0 20 22"><path d="M2 2l16 7.5-7.2 2.3L7.2 19z" fill="currentColor" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><b>${name}</b></div>`);
   const [box, cur] = [...swarm.children].slice(-2);
-  return { box, cur, x: 0, y: 0, el: null, t: 0 };
+  return { name, box, cur, x: 0, y: 0, el: null, t: 0 };
 });
 /* seconds for each move; raise them to slow the swarm down */
-const FLY = .26, DRAW = .34, SIZE = .5, DRAG = .5, PICK = .16, TYPE = .6;
-const SIZED = 'h1,h2,h3,figure', built = new Set();
+const FLY = .26, DRAW = .34, SIZE = .5, DRAG = .5, PICK = .16, TYPE = .6, CARRY = .6, CLICK = .2, MOVE = .42, SPIN = .36;
+const SIZED = 'h1,h2,h3', built = new Set();
 let queue = [], left = new Set(), total = 0, sraf = 0, slast = 0;
 
-const clear = el => { el.classList.remove('todo'); el.style.opacity = el.style.maskImage = el.style.transform = el.style.transformOrigin = ''; };
+const clear = el => { el.viewer?.rest(el.part); el.classList.remove('todo'); el.style.opacity = el.style.maskImage = el.style.transform = el.style.transformOrigin = ''; };
 const ease = p => p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2;
 const mix = (a, b, p) => a + (b - a) * p;
 function label() { replay.textContent = total ? `Building ${total - left.size} of ${total}` : moving() ? 'Replay build' : 'Play build'; }
 function finish() {
   for (const a of agents) { drop(a); a.el = null; a.box.style.opacity = a.cur.style.opacity = 0; }
   left.forEach(clear); left.clear();
+  $$('.plan').forEach(e => e.remove());
   queue = []; total = 0;
+  viewers.forEach(v => { if (v.light && !v.heavy) { v.use(false); v.ask(); } });
   cancelAnimationFrame(sraf); sraf = 0;
   label();
 }
@@ -168,10 +185,20 @@ function build(card) {
   all.forEach(el => { if (!now.includes(el)) clear(el); });
   now.forEach(el => el.classList.add('todo'));
   /* the first of a set of alike neighbours is drawn; the rest are copies of it */
-  queue = now.map(el => ({ el, src: el.matches(SIZED) ? null : now.find(o => o !== el && o.parentNode === el.parentNode && o.tagName === el.tagName && now.indexOf(o) < now.indexOf(el)) }));
+  queue = now.map(el => ({ el, after: el.matches('.part,.p3') && el.closest('figure'), src: el.matches(SIZED + ',.part,.p3') ? null : now.find(o => o !== el && o.parentNode === el.parentNode && o.tagName === el.tagName && now.indexOf(o) < now.indexOf(el)) }));
   now.forEach(el => el.copies = 0);
+  /* pictures start as a dashed plan of their parts */
+  for (const el of now) if (el.matches('.part')) {
+    const svg = el.ownerSVGElement;
+    let plan = $('.plan', svg);
+    if (!plan) { plan = document.createElementNS(svg.namespaceURI, 'g'); plan.setAttribute('class', 'plan'); svg.prepend(plan); }
+    plan.append(el.firstElementChild.cloneNode());
+  }
+  const view = viewers.get(card);
+  view?.use(true);
   left = new Set(now); total = now.length;
   agents.forEach((a, i) => { const s = i / agents.length * 6.28; a.x = innerWidth * (.5 + .42 * Math.cos(s)); a.y = innerHeight * (.5 + .46 * Math.sin(s)); take(a, card, -i * .05); });
+  if (view) { view.held = false; view.glideId = null; view.yaw = view.M.yaw - 50; view.pitch = view.M.pitch + 8; }
   label();
   slast = performance.now(); cancelAnimationFrame(sraf);
   sraf = requestAnimationFrame(function work(t) {
@@ -185,19 +212,20 @@ function build(card) {
       if (a.t >= s.t) { a.t = 0; a.steps.shift(); if (!a.steps.length) done(a); }
       a.cur.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
     }
+    if (view) { view.turn(left.size / total, dt); view.draw(true); }
     if (left.size) sraf = requestAnimationFrame(work); else finish();
   });
 }
-function drop(a) { a.ghost?.remove(); a.ghost = null; }
+function drop(a) { a.ghost?.remove(); a.ghost = null; a.cur.classList.remove('click'); const b = a.cur.lastElementChild; if (b.textContent !== a.name) b.textContent = a.name; }
 function done(a) { drop(a); clear(a.el); left.delete(a.el); a.el = null; a.box.style.opacity = 0; label(); }
 function take(a, card, t = 0) {
-  const i = queue.findIndex(q => !q.src || !left.has(q.src));
+  const i = queue.findIndex(q => !left.has(q.src) && !left.has(q.after));
   a.cur.style.opacity = queue.length ? 1 : 0;
   if (i < 0) return;
   const { el, src } = queue.splice(i, 1)[0];
   /* copies of one thing leave one after another, so each can be seen */
   if (src) t -= .16 * (src.copies = (src.copies || 0) + 1) - .16;
-  a.el = el; a.t = t; a.steps = src ? copySteps(a, el, src, card) : drawSteps(a, el);
+  a.el = el; a.t = t; a.steps = src ? copySteps(a, el, src, card) : el.viewer ? modelSteps(a, el) : el.matches('.part') ? partSteps(a, el) : drawSteps(a, el);
 }
 function frame(a, x, y, w, h) {
   const s = a.box.style;
@@ -229,6 +257,59 @@ function drawSteps(a, el) {
     frame(a, r.left, r.top, r.width, r.height);
   } });
   return steps;
+}
+/* place a 3D part the way a modeller would: along one axis, along a second, then a turn about the third */
+function modelSteps(a, el) {
+  const v = el.viewer, i = el.part, p = v.parts[i], S = v.M.size, tag = a.cur.lastElementChild;
+  const away = p.mid.map((m, d) => m - v.M.at[d]), order = [0, 1, 2].sort((a, b) => Math.abs(away[b]) - Math.abs(away[a]));
+  const [A, B, C] = order, sign = d => Math.abs(away[d]) > S * .02 ? Math.sign(away[d]) : i % 2 ? 1 : -1;
+  const far = [0, 0, 0]; far[A] = sign(A) * S * .24; far[B] = sign(B) * S * .16;
+  const say = (d, n) => { const t = `${'XYZ'[d]} ${n}`; if (tag.textContent !== t) tag.textContent = t; };
+  const move = d => ({ t: MOVE, start() { p.giz = { axis: d }; }, run(t) {
+    p.off[d] = far[d] * (1 - ease(t));
+    [a.x, a.y] = v.page(i, d, v.reach);
+    say(d, (p.off[d] / S * 10).toFixed(1));
+  } });
+  return [
+    { ...fly(a, () => v.page(i, A, v.reach)), start() {
+      this.x0 = a.x; this.y0 = a.y; p.off = far.slice(); p.axis = C; p.ang = .9; p.giz = { axis: A };
+      el.classList.remove('todo');
+    }, run(t) {
+      const e = ease(t), [x, y] = v.page(i, A, v.reach);
+      a.x = mix(this.x0, x, e); a.y = mix(this.y0, y, e);
+    } },
+    move(A), move(B),
+    { t: SPIN, start() { p.giz = { axis: C, ring: true }; }, run(t) {
+      p.ang = .9 * (1 - ease(t));
+      const c = v.page(i, C, 0), q = v.page(i, B, v.reach), w = p.ang * 1.5;
+      /* the hand follows the ring */
+      a.x = c[0] + (q[0] - c[0]) * Math.cos(w) - (q[1] - c[1]) * Math.sin(w); a.y = c[1] + (q[0] - c[0]) * Math.sin(w) + (q[1] - c[1]) * Math.cos(w);
+      say(C, Math.round(p.ang * 57) + '°');
+    } },
+    { t: CLICK, start() { p.giz = null; p.ang = 0; a.cur.classList.add('click'); }, run(t) { p.glow = .28 * Math.sin(t * Math.PI); } },
+  ];
+}
+/* fetch a part from the edge of the picture, carry it over and click it into place */
+function partSteps(a, el) {
+  const svg = el.ownerSVGElement, v = svg.viewBox.baseVal, b = el.getBBox(), n = $$('.part', svg).indexOf(el);
+  let x = b.x + b.width / 2 - v.x - v.width / 2, y = b.y + b.height / 2 - v.y - v.height / 2;
+  /* parts in the middle have no outward direction, so they take turns around the edge */
+  if (Math.hypot(x, y) < v.width * .08) { x = Math.cos(n * 2.4); y = Math.sin(n * 2.4); }
+  const k = v.width * .3 / Math.hypot(x, y), turn = n % 2 ? 14 : -14;
+  const put = (far, size = 1) => { el.style.transform = `translate(${x * k * far}px,${y * k * far}px) rotate(${turn * far}deg) scale(${size})`; };
+  const hold = () => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const box = () => { const r = el.getBoundingClientRect(); frame(a, r.left, r.top, r.width, r.height); };
+  put(1);
+  return [
+    fly(a, hold),
+    { t: CARRY, run(p) {
+      /* most of the way by hand, then it snaps home */
+      put(p < .82 ? 1 - .88 * ease(p / .82) : .12 * (1 - ((p - .82) / .18) ** 2));
+      el.style.opacity = Math.min(1, p * 5);
+      [a.x, a.y] = hold(); box();
+    } },
+    { t: CLICK, start() { a.cur.classList.add('click'); }, run(p) { put(0, 1 + .07 * Math.sin(p * Math.PI)); box(); } },
+  ];
 }
 /* duplicate a finished neighbour, drag the copy into place, select its text and type the new text */
 function copySteps(a, el, src, card) {
@@ -301,7 +382,7 @@ replay.addEventListener('click', () => {
   finish(); built.clear(); prepare(); build(cards[target]);
 });
 /* cards not visited yet wait as blank canvases beside the current one */
-function prepare() { if (moving()) cards.forEach((c, i) => { if (i !== target) $$(UNITS, c).forEach(el => el.classList.add('todo')); }); }
+function prepare() { if (moving()) cards.forEach((c, i) => { if (i !== target) $$(UNITS, c).forEach(el => el.classList.add('todo')); }); paint(); }
 
 /* ---- entries ---- */
 for (const b of $$('[data-all]')) {

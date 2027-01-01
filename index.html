@@ -66,11 +66,6 @@ details>ul{padding:0 0 24px 1.15em;max-width:66ch}
 details li{padding-left:4px;margin-bottom:9px}details li::marker{color:var(--c)}
 details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box-shadow:0 0 0 10px color-mix(in srgb,var(--c) 28%,transparent)}
 
-.proj .doc{background:#26292e;position:relative}
-.doc div{position:absolute;left:24%;right:12%;top:26px;bottom:-10px;background:#33373e;border-radius:3px;padding:26px 11%}
-.doc s{display:block;height:7px;border-radius:4px;background:#8b919c;margin-bottom:11px}
-.doc s:first-child{height:13px;width:55%;background:#e6e8ec;margin-bottom:17px}
-.doc span{position:absolute;left:8%;top:34px;width:38px;padding:9px 0;border-radius:19px;background:#4a505a;display:grid;gap:9px;justify-items:center;font:700 15px/1.1 Georgia,serif;color:#fff}
 
 .pubs{list-style:none;padding:0}
 .pubs li{padding:22px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,4.2em) minmax(0,1fr);gap:4px 14px}
@@ -94,8 +89,23 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
 /* project cards */
 .proj .body{display:grid;gap:22px 40px;align-items:center}
 .proj figure{overflow:hidden;border-radius:10px;background:#1f1713;height:clamp(200px,34vw,420px)}
-.proj img{width:100%;height:100%;object-fit:cover;display:block}
-#p-oral img{transform:scale(1.06);transform-origin:0 50%}
+.art{display:grid;grid-template-rows:minmax(0,1fr);padding:14px;color:var(--ink);background:color-mix(in srgb,var(--c) 17%,var(--card,var(--bg)))!important}
+.proj svg{width:100%;height:100%;display:block;overflow:visible}
+.art text{font:700 21px "Times New Roman",Times,serif;text-anchor:middle;fill:#23121f}
+.art .nums text{font-size:27px;fill:#fff;dominant-baseline:central}.art .kt{font-size:17px;fill:#fff}
+.art[data-model]{position:relative;padding:0!important}
+.art canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}.art canvas:active{cursor:grabbing}
+.art canvas:focus-visible{outline-offset:-4px;border-radius:10px}
+.art figcaption{position:absolute;left:14px;bottom:9px;font-size:15px;color:var(--soft);pointer-events:none}
+.p3{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+/* slower computers: no tilt, shadows or fades to recompute while things move */
+.lite .card{box-shadow:none!important}
+.lite #swarm .box{background:none!important}
+.part{transform-box:fill-box;transform-origin:center}
+/* dashed plan the swarm fits the parts onto */
+.plan *{fill:none!important;stroke:currentColor!important;stroke-width:1.5!important;stroke-dasharray:5 6;stroke-opacity:.45!important;vector-effect:non-scaling-stroke}
+#swarm .cur.click:after{content:"";position:absolute;left:-20px;top:-20px;width:40px;height:40px;border-radius:50%;border:3px solid var(--a);animation:click .32s ease-out both}
+@keyframes click{from{transform:scale(.2);opacity:1}to{transform:scale(1.25);opacity:0}}
 .proj .txt>*+*{margin-top:18px}
 .proj .txt p{font-size:clamp(19px,1.6vw,22px);line-height:1.45}
 .proj small{display:block;font-size:15px;line-height:1.4;color:var(--soft)}
@@ -142,8 +152,8 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
 /* the swarm never takes a click */
 #swarm{position:fixed;inset:0;z-index:20;pointer-events:none;overflow:clip}
 #swarm .cur{position:absolute;left:0;top:0;color:var(--a);transition:opacity .25s}
-#swarm .cur svg{display:block;width:20px;height:22px;filter:drop-shadow(0 1px 2px #0006)}
-#swarm .cur b{position:absolute;left:16px;top:18px;padding:1px 8px 2px;border-radius:9px;background:var(--a);color:var(--dark);font-size:14px;line-height:1.3}
+#swarm .cur svg{display:block;width:20px;height:22px}
+#swarm .cur b{white-space:nowrap;position:absolute;left:16px;top:18px;padding:1px 8px 2px;border-radius:9px;background:var(--a);color:var(--dark);font-size:14px;line-height:1.3}
 #swarm .box{position:absolute;left:0;top:0;border:1.5px solid var(--a);background:color-mix(in srgb,var(--a) 14%,transparent);transition:opacity .25s}
 #swarm .box i{position:absolute;right:-4px;bottom:-4px;width:7px;height:7px;background:#fff;border:1.5px solid var(--a)}
 .todo{opacity:0}
@@ -159,8 +169,6 @@ x-t.on{box-shadow:2px 0 var(--a)}x-t.off{color:transparent}
 .motion .btn,.motion nav a,.motion #bar button{transition:background-color .2s,color .2s,border-color .2s}
 .motion summary{transition:background-color .5s,box-shadow .5s}
 .motion summary i{transition:transform .25s}.motion summary:hover i{transform:scale(1.14)}
-.motion .proj img{transition:transform .6s cubic-bezier(.2,.7,.2,1)}
-.motion .proj figure:hover img{transform:scale(1.05)}.motion #p-oral figure:hover img{transform:scale(1.11)}
 html:not(.motion) *{transition:none!important}
 @media print{
   #toast,#swarm,#bar,.ghost,nav,.btn,header button,figure,summary i{display:none!important}
@@ -302,7 +310,7 @@ html:not(.motion) *{transition:none!important}
 <section id="p-atlas" class="card proj" data-nav="projects" style="--c:var(--occipital)">
   <header class="pad"><h2 id="projects">The Sectioned Brain</h2></header>
   <div class="body pad">
-    <figure><img src="img/atlas.jpg" alt="The Sectioned Brain atlas, with the lobes in separate colours and labelled"></figure>
+    <figure class="art" data-model="brain"><canvas tabindex="0" role="img" aria-label="A 3D brain with the lobes, cerebellum and brainstem in separate colours. Arrow keys turn it."></canvas><figcaption>Drag to spin</figcaption></figure>
     <div class="txt"><p>An interactive 3D brain atlas built from Allen Institute data. Go from lobes down to subnuclei, pull the regions apart, cut sections and trace pathways. It’s live, and I’m still working on it.</p>
       <a class="btn main" href="atlas.html" target="_blank" rel="noopener">Explore the atlas</a></div>
   </div>
@@ -311,7 +319,7 @@ html:not(.motion) *{transition:none!important}
 <section id="p-docs" class="card proj" data-nav="projects" style="--c:var(--occipital)">
   <header class="pad"><h2>BetterDocs</h2></header>
   <div class="body pad">
-    <figure class="doc" aria-hidden="true"><div><s></s><s></s><s></s><s></s><s></s><s></s><s></s></div><span><b>B</b><em>I</em><u>U</u><b>A</b></span></figure>
+    <figure class="art" data-model="docs"><canvas tabindex="0" role="img" aria-label="The BetterDocs icon in 3D: lines of text with a crescent moon. Arrow keys turn it."></canvas><figcaption>Drag to spin</figcaption></figure>
     <div class="txt"><p>A free Chrome extension that gives Google Docs dark and light themes, a floating toolbar and a focus mode. No ads, analytics or account.</p>
       <a class="btn" href="https://chromewebstore.google.com/detail/gaiokkcocajnahaaiedmhempcbfanobj" target="_blank" rel="noopener">Get BetterDocs</a>
       <small>Google Docs is a trademark of Google LLC. BetterDocs is an independent project and is not made or endorsed by Google.</small></div>
@@ -321,7 +329,7 @@ html:not(.motion) *{transition:none!important}
 <section id="p-archer" class="card proj" data-nav="projects" style="--c:var(--occipital)">
   <header class="pad"><h2>Archer in 3D</h2></header>
   <div class="body pad">
-    <figure><img src="img/archer.jpg" alt="A white and orange Piper Archer parked on a ramp, rendered in 3D"></figure>
+    <figure class="art" data-model="plane"><canvas tabindex="0" role="img" aria-label="A white and orange Piper Archer in 3D. Arrow keys turn it."></canvas><figcaption>Drag to spin</figcaption></figure>
     <div class="txt"><p>A 3D Piper Archer to study from outside and from the pilot’s seat. Find the antennas, walk the preflight and practice checklist flows on the switches. Best on a computer.</p>
       <a class="btn" href="archer-3d.html" target="_blank" rel="noopener">Open the airplane</a></div>
   </div>
@@ -330,7 +338,7 @@ html:not(.motion) *{transition:none!important}
 <section id="p-oral" class="card proj" data-nav="projects" style="--c:var(--occipital)">
   <header class="pad"><h2>Archer oral trainer</h2></header>
   <div class="body pad">
-    <figure><img src="img/oral.jpg" alt="The trainer’s airspeed indicator, used to practice speeds"></figure>
+    <figure class="art"><svg viewBox="0 0 400 400" role="img" aria-label="Airspeed indicator with the Archer’s speed ranges marked"><g class="part"><circle cx="200" cy="200" r="194" fill="#34363d"/><circle cx="200" cy="200" r="180" fill="#101114"/></g><g class="part"><path d="M339.7 101.4A171 171 0 0 1 102.6 340.5" fill="none" stroke="#35a853" stroke-width="11"/></g><g class="part"><path d="M102.6 340.5A171 171 0 0 1 32.1 167.4" fill="none" stroke="#f0bf2c" stroke-width="11"/></g><g class="part"><path d="M304.4 80.1A159 159 0 0 1 248.7 351.4" fill="none" stroke="#fff" stroke-width="7"/></g><g class="part"><path d="M62.6 173.3L23.3 165.7" stroke="#e0352f" stroke-width="7"/></g><g class="part"><path d="M248.3 70.7L257.4 46.4M279.3 72.7L286.7 60.8M303 90.9L312.6 80.7M322.5 113.5L334 105.4M326.3 144.3L350.1 133.8M346.5 167.9L360.2 164.9M350 197.5L364 197.3M347.5 227.3L361.3 229.8M328 251.5L352.2 261.2M325.3 282.4L337 290.1M306.5 305.6L316.5 315.5M283.5 324.6L291.3 336.2M252.6 327.6L262.5 351.6M228.6 347.3L231.2 361M198.8 350L198.7 364M169.1 346.8L166.3 360.5M145.4 326.7L135.1 350.6M114.6 323.3L106.6 334.8M91.8 303.9L81.7 313.6M73.4 280.4L61.6 287.9M71.2 249.5L46.9 258.8M52.1 225L38.3 227.3M50.1 195.2L36.1 194.7M54 165.6L40.4 162.3M74.6 142.3L51 131.5M78.8 111.6L67.5 103.3M98.8 89.3L89.3 79M122.7 71.5L115.5 59.5M153.7 70L145 45.5M178.7 51.5L176.7 37.7M208.5 50.2L209.3 36.3M238 54.9L241.5 41.3" fill="none" stroke="#fff" stroke-width="2.5"/></g><g class="part"><g class="nums"><text x="240.6" y="91.3">40</text><text x="306.1" y="153.2">60</text><text x="307.6" y="243.3">80</text><text x="244.2" y="307.2">100</text><text x="154.1" y="306.5">120</text><text x="91.7" y="241.6">140</text><text x="94.6" y="151.5">160</text><text x="161.1" y="90.7">180</text></g><text class="kt" x="200" y="246">Airspeed, knots</text></g><g class="part"><path d="M346.3 233.1L200 200" stroke="none"/><g transform="rotate(102.8 200 200)"><path d="M196 228L194 200L198 56L200 48L202 56L206 200L204 228Z" fill="#fff"/></g><circle cx="200" cy="200" r="15" fill="#4a4d57" stroke="#101114" stroke-width="3"/></g></svg></figure>
     <div class="txt"><p>Practice for the private pilot oral exam: spaced review, a mock oral, emergency drills and a weight and balance lab.</p>
       <a class="btn" href="pilot-oral-guide.html" target="_blank" rel="noopener">Open the trainer</a></div>
   </div>
@@ -381,6 +389,8 @@ html:not(.motion) *{transition:none!important}
 </div>
 
 <div id="toast" role="status"></div>
-<script src="js/resume.js?v=6"></script>
+<script src="js/models-data.js?v=1"></script>
+<script src="js/models.js?v=1"></script>
+<script src="js/resume.js?v=8"></script>
 </body>
 </html>
