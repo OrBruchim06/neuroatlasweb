@@ -65,16 +65,38 @@ function beat(gap) {
 }
 const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
 
-function layout() { step = cards[0].offsetWidth + Math.max(14, innerWidth * .018); draw(); }
+/* the tiles stand around the outside of a ring: the open one faces you, its neighbours turn away and fall back */
+let ring = 0, turn = 0;
+const dims = cards.map(c => { const d = document.createElement('div'); d.className = 'dim'; d.setAttribute('aria-hidden', 'true'); c.append(d); return d; });
+function layout() {
+  const w = cards[0].offsetWidth, gap = Math.max(16, innerWidth * .018);
+  step = w + gap;
+  turn = innerWidth < 700 ? 20 : 26;
+  ring = step / 2 / Math.tan(turn * Math.PI / 360);
+  const h = $('.now>h2'), u = $('.now>ul');
+  h.style.setProperty('--tall', u.offsetTop + u.offsetHeight - h.offsetTop + 24 + 'px');
+  draw();
+}
 function draw() {
-  const tilt = lite ? 0 : innerWidth < 700 ? 7 : 13;
+  const reach = innerWidth > 2300 ? 2.95 : 1.95;
   cards.forEach((c, i) => {
-    const d = i - pos, far = Math.abs(d) > 1.95;
+    const d = i - pos, far = Math.abs(d) > reach;
     c.style.visibility = under[i].style.visibility = far ? 'hidden' : 'visible';
     if (far) return;
     c.style.transform = under[i].style.transform = Math.abs(d) < .001 ? 'none'
-      : `translate3d(${(d * step).toFixed(2)}px,0,${(Math.abs(d) * 46).toFixed(1)}px) rotateY(${(-d * tilt).toFixed(3)}deg)`;
+      : lite ? `translate3d(${(d * step).toFixed(2)}px,0,0)`
+      : `translateZ(${-ring.toFixed(1)}px) rotateY(${(d * turn).toFixed(3)}deg) translateZ(${ring.toFixed(1)}px)`;
+    dims[i].style.opacity = Math.min(.8, Math.abs(d) * .62).toFixed(3);
+    dims[i].classList.toggle('r', d > 0);
   });
+}
+/* the room takes on the open tile's colour */
+const lamps = $$('#light i');
+let lamp = 0;
+function glow(c) {
+  lamps[lamp].classList.remove('on'); lamp ^= 1;
+  lamps[lamp].style.setProperty('--l', getComputedStyle(c).getPropertyValue('--a'));
+  lamps[lamp].classList.add('on');
 }
 function tick(now) {
   raf = 0;
@@ -103,7 +125,7 @@ function go(i, jump) {
     try { history.replaceState(null, '', i ? '#' + c.id : location.pathname + location.search); } catch {}
   }
   if (jump || !moving()) { pos = target; vel = 0; draw(); } else wake();
-  if (changed) { paint(); build(cards[i]); visited(cards[i]); }
+  if (changed) { paint(); build(cards[i]); visited(cards[i]); glow(cards[i]); }
 }
 /* open the card that holds an id, and the entry itself if it is one */
 function show(id, jump) {
@@ -158,7 +180,7 @@ function list(open) {
   pmenu.hidden = !open; pbtn.setAttribute('aria-expanded', open);
   if (!open) return;
   const r = pbtn.getBoundingClientRect(), w = pmenu.offsetWidth;
-  pmenu.style.top = r.bottom + 2 + 'px';
+  pmenu.style.top = nav.getBoundingClientRect().bottom + 8 + 'px';
   pmenu.style.left = clamp(r.left + r.width / 2 - w / 2, 10, innerWidth - w - 10) + 'px';
   for (const a of picks) a.classList.toggle('on', a.hash === '#' + cards[target]?.id);
 }
