@@ -35,14 +35,15 @@ if (document.documentElement.classList.contains('deck')) {
       a.fx -= u; a.fy -= v; b.fx += u; b.fy += v; a.near += k; b.near += k;
     }
     for (const c of cells) {
-      c.x += Math.max(-1.5, Math.min(1.5, c.fx)) * 16 * dt; c.y += Math.max(-1.5, Math.min(1.5, c.fy)) * 16 * dt;
+      const k = 16 * dt * (c.half ? ease(lim(c.age / 2.5)) : 1);
+      c.x += Math.max(-1.5, Math.min(1.5, c.fx)) * k; c.y += Math.max(-1.5, Math.min(1.5, c.fy)) * k;
       c.f = lim(c.f + (c.out ? -dt : dt) / 2.5);
       if (!c.out && !c.going && c.near > most) { most = c.near; worst = c; }
     }
     if (count > want && worst) worst.out = true;
     for (; count < want; count++) cells.push(cell({ ...spot(), f: 0 }));
   }
-  const cell = o => { const z = rnd(); return { ...(o ? null : spot()), z, f: 1, way: rnd() < .5 ? -1 : 1, r: 17 + z * 38, full: 17 + z * 38, a: rnd() * TAU, v: 5 + z * 13, n: [rnd() * TAU, rnd() * TAU], age: rnd() * 12, due: 4 + rnd() * 12, ...o }; };
+  const cell = o => { const z = rnd(); return { ...(o ? null : spot()), z, f: 1, way: rnd() < .5 ? -1 : 1, ph: rnd() * TAU, r: 17 + z * 38, full: 17 + z * 38, a: rnd() * TAU, v: 5 + z * 13, n: [rnd() * TAU, rnd() * TAU], age: rnd() * 12, due: 4 + rnd() * 12, ...o }; };
   function size() {
     const w = W, h = H;
     W = canvas.width = innerWidth; H = canvas.height = innerHeight; tile = null;
@@ -64,10 +65,19 @@ if (document.documentElement.classList.contains('deck')) {
     m.addColorStop(0, `rgba(${c},.34)`); m.addColorStop(.5, `rgba(${c},.14)`); m.addColorStop(1, `rgba(${c},0)`);
     hg.fillStyle = m; hg.fillRect(0, 0, 128, 128);
   }
+  /* one half of a cell at the moment it parts: a drop with its tip at the pinch, as a radius
+     for each angle round the half's own middle, for a cell of radius 1 */
+  const HALF = .919, drop = (() => {
+    const A = [];
+    for (let i = 0; i <= 240; i++) { const b = (i / 240 - .5) * TAU / 4, r = 2 * HALF * Math.sqrt(Math.max(0, Math.cos(2 * b))), x = r * Math.cos(b) - HALF, y = r * Math.sin(b); A.push([(Math.atan2(y, x) + TAU) % TAU, Math.hypot(x, y)]); }
+    A.sort((p, q) => p[0] - q[0]);
+    return a => { a = (a % TAU + TAU) % TAU; let i = A.findIndex(p => p[0] >= a); if (i < 0) i = 0; const q = A[i], p = A[(i || A.length) - 1], w = (q[0] - p[0] + TAU) % TAU; return w < 1e-6 ? q[1] : p[1] + (q[1] - p[1]) * ((a - p[0] + TAU) % TAU) / w; };
+  })();
+  const DROP = Array.from({ length: 36 }, (_, i) => drop(i / 36 * TAU));
   /* a soft closed outline from a radius for each angle */
   function outline(c, radius, n) {
     const P = [];
-    for (let i = 0; i < n; i++) { const a = i / n * TAU, r = radius(a); P.push([c.x + Math.cos(a + c.a) * r, c.y + Math.sin(a + c.a) * r]); }
+    for (let i = 0; i < n; i++) { const a = i / n * TAU, r = radius(a, i); P.push([c.x + Math.cos(a + c.a) * r, c.y + Math.sin(a + c.a) * r]); }
     const o = P[n - 1];
     g.beginPath(); g.moveTo((o[0] + P[0][0]) / 2, (o[1] + P[0][1]) / 2);
     P.forEach((p, i) => { const q = P[(i + 1) % n]; g.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); });
@@ -75,37 +85,41 @@ if (document.documentElement.classList.contains('deck')) {
   }
   function draw(t, dt) {
     now = now.map((v, i) => v + (goal[i] - v) * Math.min(1, dt * 3.5));
-    const hue = `rgb(${now.map(Math.round)})`, born = [], hidden = tile && card.style.transform === 'none' && tile;
+    const hue = `rgb(${now.map(Math.round)})`, hidden = tile && card.style.transform === 'none' && tile;
     paint(hue); g.globalAlpha = 1; g.clearRect(0, 0, W, H);
     spread(dt);
     for (const c of cells) {
-      c.x += dt * c.v * c.way; c.y += dt * (Math.sin(t * .2 + c.a) * 4 - c.v * .2); c.age += dt; c.r += (c.full - c.r) * dt * .35;
-      if (c.push) { c.x += Math.cos(c.pa) * c.push * dt; c.y += Math.sin(c.pa) * c.push * dt; c.push *= 1 - dt * .9; }
+      c.x += dt * c.v * c.way; c.y += dt * (Math.sin(t * .2 + c.ph) * 4 - c.v * .2); c.age += dt; c.r += (c.full - c.r) * dt * .35;
+      if (c.push) { const k = c.push * ease(lim(c.age / 1.2)) * dt; c.x += Math.cos(c.pa) * k; c.y += Math.sin(c.pa) * k; if (c.age > 1.2) c.push *= 1 - dt * .9; }
       /* the nucleus splits first, then the cell stretches, pinches and parts */
       let u = lim((c.age - c.due) / 4.5);
       if (u >= 1) {
-        if (!c.out && cells.length + born.length < want * 1.4) {
+        if (!c.out && cells.length < want * 1.4) {
+          /* the halves join the end of this same round, so there is no moment without them */
           c.gone = true;
-          for (const d of [0, Math.PI]) born.push(cell({ z: c.z, v: c.v, way: c.way, x: c.x + Math.cos(c.a + d) * c.r * .92, y: c.y + Math.sin(c.a + d) * c.r * .92, r: c.r * .7, full: 17 + c.z * 38, age: 0, due: 6 + rnd() * 13, a: c.a + d, pa: c.a + d, push: 16 }));
+          for (const d of [0, Math.PI]) cells.push(cell({ z: c.z, v: c.v, way: c.way, ph: c.ph, half: c.r, x: c.x + Math.cos(c.a + d) * c.r * HALF, y: c.y + Math.sin(c.a + d) * c.r * HALF, r: c.r * .7, full: 17 + c.z * 38, age: 0, due: 6 + rnd() * 13, a: c.a + d, pa: c.a + d, push: 16 }));
           continue;
         }
         c.age = 0; c.due = 8 + rnd() * 10; u = 0;
       } else if (c.age > c.due && !c.going) { if (cells.length >= want * 1.4) { c.age = 0; u = 0; } else c.going = true; }
-      const R = c.r * 1.9;
+      /* a new half starts exactly as it parted and eases into a round cell */
+      const m = c.half ? ease(lim(c.age / 2.4)) : 1, body = m < 1 ? c.half + (c.r - c.half) * m : c.r;
+      const R = body * 1.9;
       if (c.x < -R || c.y < -R || c.y > H + R || c.x > W + R) continue;
       if (hidden && c.x - R > hidden[0] && c.x + R < hidden[2] && c.y - R > hidden[1] && c.y + R < hidden[3]) continue;
-      const e = ease(lim(u * 1.25 - .25)), s = ease(lim(u * 1.6)), q = e * e, off = c.r * .85 * s, nx = Math.cos(c.a) * off, ny = Math.sin(c.a) * off, z = c.z;
+      const e = ease(lim(u * 1.25 - .25)), s = ease(lim(u * 1.6)), q = e * e, off = m < 1 ? c.half * (.85 - HALF) * (1 - m) : c.r * .85 * s, nx = Math.cos(c.a) * off, ny = Math.sin(c.a) * off, z = c.z;
       g.globalAlpha = (.55 + z * .45) * c.f;
-      for (const d of u ? [1, -1] : [0]) g.drawImage(halo, c.x + nx * d - R * .88, c.y + ny * d - R * .88, R * 1.76, R * 1.76);
-      outline(c, a => {
+      for (const d of u ? [1, -1] : [1]) g.drawImage(halo, c.x + nx * d - R * .88, c.y + ny * d - R * .88, R * 1.76, R * 1.76);
+      outline(c, (a, i) => {
         const k = Math.cos(2 * a), wob = .09 * Math.sin(a * 2 + t * .7 + c.n[0]) + .06 * Math.sin(a * 3 - t * .9 + c.n[1]);
+        if (m < 1) return c.half * DROP[i] * (1 - m) + c.r * (1 + wob) * m;
         return c.r * (1 + .3 * e) * Math.sqrt(Math.max(.0004, q * k + Math.sqrt(Math.max(0, 1 - q * q * (1 - k * k))))) * (1 + wob * (1 - e));
-      }, e ? 28 : 12);
+      }, m < 1 ? 36 : e ? 72 : 16);
       g.fillStyle = g.strokeStyle = hue; g.globalAlpha = (.26 + z * .32) * c.f; g.fill(); g.globalAlpha = (.3 + z * .5) * c.f; g.lineWidth = 1 + z * 1.6; g.stroke();
       g.fillStyle = '#fff'; g.globalAlpha = (.3 + z * .22) * c.f;
-      for (const d of u ? [1, -1] : [0]) { g.beginPath(); g.ellipse(c.x + nx * d, c.y + ny * d, c.r * (.33 - .13 * Math.sin(s * Math.PI)), c.r * .29, c.a, 0, TAU); g.fill(); }
+      for (const d of u ? [1, -1] : [1]) { g.beginPath(); g.ellipse(c.x + nx * d, c.y + ny * d, body * (.33 - .13 * Math.sin(s * Math.PI)), body * .29, c.a, 0, TAU); g.fill(); }
     }
-    cells = cells.filter(c => !c.gone && !(c.out && c.f <= 0)).concat(born);
+    cells = cells.filter(c => !c.gone && !(c.out && c.f <= 0));
     /* out on one side, back in on the other */
     for (const c of cells) {
       if (c.x > W + EDGE) c.x = -EDGE; else if (c.x < -EDGE) c.x = W + EDGE;
