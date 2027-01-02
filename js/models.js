@@ -6,9 +6,9 @@ window.Viewer = class {
   constructor(fig, M) {
     this.fig = fig; this.canvas = fig.querySelector('canvas'); this.g = this.canvas.getContext('2d');
     this.M = M; this.yaw = M.yaw; this.pitch = M.pitch; this.vy = this.vp = 0; this.q = 1; this.cost = 0; this.raf = 0; this.turning = false;
-    this.ss = 1.5;
+    this.ss = 2;
     /* parts named ~like this only appear in a scene's story, so they are not built */
-    this.proxies = M.parts.flatMap(p => p.m ? [p.n, p.n] : [p.n]).map((n, i) => {
+    this.proxies = M.names.flatMap(p => p.m ? [p.n, p.n] : [p.n]).map((n, i) => {
       const el = document.createElement('i');
       el.className = n[0] === '~' ? '' : 'p3'; el.viewer = this; el.part = i;
       fig.append(el);
@@ -53,15 +53,20 @@ window.Viewer = class {
     const faces = p.f.map(face), walls = (p.g || []).map(face);
     /* every shade is prepared once, as a ready-made pixel */
     const tones = p.c.map(h => {
-      const k = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-      return Uint32Array.from({ length: 256 }, (_, i) => { const [r, g, b] = k.map(q => Math.min(255, Math.round(q * i / 200))); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; });
+      let t = TONES.get(h);
+      if (!t) {
+        const k = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), q = (c, i) => Math.min(255, Math.round(k[c] * i / 200));
+        TONES.set(h, t = new Uint32Array(256));
+        for (let i = 0; i < 256; i++) t[i] = (255 << 24 | q(2, i) << 16 | q(1, i) << 8 | q(0, i)) >>> 0;
+      }
+      return t;
     });
     return { name: p.m ? (m > 0 ? 'Left ' : 'Right ') + p.n.toLowerCase() : p.n, v, n, faces, walls, tones, lo, hi, text: p.t || [],
-      mid: lo.map((a, d) => (a + hi[d]) / 2), s: new Float32Array(n * 3), off: null, axis: 0, ang: 0, giz: null, glow: 0, hide: p.n[0] === '~' };
+      mid: lo.map((a, d) => (a + hi[d]) / 2), s: new Float32Array(n * 3), off: null, axis: 0, ang: 0, giz: null, glow: 0, mate: null, hide: p.n[0] === '~' };
   }
   /* corners share their light with the faces around them, except across sharp edges */
   smooth(parts) {
-    const at = new Map(), key = (p, i) => { const v = p.v, k = this.M.s; return Math.round(v[i * 3] * k) + ',' + Math.round(v[i * 3 + 1] * k) + ',' + Math.round(v[i * 3 + 2] * k); };
+    const at = new Map(), key = (p, i) => { const v = p.v, k = this.M.s; return ((Math.round(v[i * 3] * k) + 65536) * 131072 + Math.round(v[i * 3 + 1] * k) + 65536) * 131072 + Math.round(v[i * 3 + 2] * k) + 65536; };
     const sharp = this.M.crease ?? .74;
     for (const p of parts) for (const f of p.faces) { f.k = f.ids.map(i => key(p, i)); for (const k of f.k) { const l = at.get(k); l ? l.push(f) : at.set(k, [f]); } }
     for (const p of parts) {
@@ -125,12 +130,12 @@ window.Viewer = class {
      still: nothing is moving, so take the time for a sharper picture */
   draw(steady, still) {
     cancelAnimationFrame(this.raf); this.raf = 0; clearTimeout(this.later);
-    if (!this.canvas.clientWidth) return;
+    if (!this.M.parts || !this.canvas.clientWidth) return;
     this.parts; /* set up first, so it is not mistaken for slow drawing */
     const t0 = performance.now(), g = this.g, gap = t0 - this.was;
     this.was = steady ? t0 : 0;
     if (steady && gap < 250) this.pace = (this.pace || 16) * .9 + Math.min(90, gap) * .1;
-    if (!still && (this.pace > 30 || (this.cost > 12 && !this.light) || document.documentElement.classList.contains('lite'))) { this.ss = 1; this.lighten(); this.pace = 16; }
+    if (!still && (this.pace > 30 || (this.cost > 12 && this.ss === 1 && !this.light) || document.documentElement.classList.contains('lite'))) { this.ss = 1; this.tired = true; this.lighten(); this.pace = 16; }
     if (still) this.q = 1;
     this.fit(); this.camera();
     const { ca, sa, ce, se, k, M, cx, cy } = this;
@@ -139,12 +144,20 @@ window.Viewer = class {
     const ink = this.ink || (this.ink = getComputedStyle(this.fig).color);
     this.grid(ink);
     /* the picture is made larger than shown, which smooths its edges */
-    const R = Math.min(this.d * (still ? 2 : this.ss), Math.max(this.d, (still ? 1500 : 1000) / this.w)), W = Math.round(this.w * R), H = Math.round(this.h * R);
-    if (!this.buf || this.buf.width !== W || this.buf.height !== H) {
-      this.buf = this.buf || document.createElement('canvas'); this.buf.width = W; this.buf.height = H;
-      this.bg = this.buf.getContext('2d'); this.img = this.bg.createImageData(W, H); this.px = new Uint32Array(this.img.data.buffer); this.zb = new Float32Array(W * H);
+    const fine = this.d >= 1.5, R = Math.min(this.d * (still ? 2 : fine ? Math.min(1.5, this.ss) : this.ss), Math.max(this.d, (fine ? still ? 1500 : 1000 : 2200) / this.w)), W = Math.round(this.w * R), H = Math.round(this.h * R);
+    /* one drawing surface, shared by all models */
+    let S = Viewer.sheet;
+    if (!S || S.w < W || S.h < H) {
+      const w = Math.max(W, S?.w || 0), h = Math.max(H, S?.h || 0), c = S?.c || document.createElement('canvas');
+      c.width = w; c.height = h;
+      const bg = c.getContext('2d'), img = bg.createImageData(w, h);
+      S = Viewer.sheet = { w, h, c, bg, img, px: new Uint32Array(img.data.buffer), zb: new Float32Array(w * h).fill(-1e9), used: null };
     }
-    this.px.fill(0); this.zb.fill(-1e9); this.W = W; this.H = H;
+    this.W = W; this.H = H; this.row = S.w; this.px = S.px; this.zb = S.zb;
+    /* wipe only what the last drawing touched */
+    const old = S.used;
+    if (old) for (let y = old[1]; y < old[3]; y++) { const a = y * S.w + old[0], b = y * S.w + old[2]; S.px.fill(0, a, b); S.zb.fill(-1e9, a, b); }
+    let xa = 1e9, ya = 1e9, xb = -1e9, yb = -1e9;
     /* light from above the viewer's left shoulder, as a direction in the model */
     const lr = -.38, lu = .52, ld = .77, lf = ld * ce - lu * se;
     const L = [lf * ca - lr * sa, lf * sa + lr * ca, lu * ce + ld * se];
@@ -166,6 +179,7 @@ window.Viewer = class {
         s[j] = (cx + (y * ca - x * sa) * k) * z1; s[j + 1] = (cy - (z * ce - f * se) * k) * z1; s[j + 2] = f * ce + z * se;
       }
       if (wait) { ghosts.push(p); continue; }
+      for (let j = 0; j < s.length; j += 3) { const x = s[j], y = s[j + 1]; if (x < xa) xa = x; if (x > xb) xb = x; if (y < ya) ya = y; if (y > yb) yb = y; }
       /* turn the light instead of every face of a turned part */
       const l = L.slice();
       if (o) { l[B] = L[B] * c + L[C] * q; l[C] = L[C] * c - L[B] * q; }
@@ -174,8 +188,15 @@ window.Viewer = class {
     g.globalAlpha = .1; g.fillStyle = ink;
     for (const p of ghosts) { g.beginPath(); this.trace(g, p); g.fill(); }
     g.globalAlpha = 1;
-    this.bg.putImageData(this.img, 0, 0);
-    g.imageSmoothingQuality = 'high'; g.drawImage(this.buf, 0, 0, this.w, this.h);
+    const box = S.used = [Math.max(0, Math.floor(xa) - 1), Math.max(0, Math.floor(ya) - 1), Math.min(W, Math.ceil(xb) + 1), Math.min(H, Math.ceil(yb) + 1)];
+    if (box[2] <= box[0] || box[3] <= box[1]) S.used = null;
+    const now = S.used, both = old && now ? [Math.min(old[0], now[0]), Math.min(old[1], now[1]), Math.max(old[2], now[2]), Math.max(old[3], now[3])] : old || now;
+    if (both) S.bg.putImageData(S.img, 0, 0, both[0], both[1], both[2] - both[0], both[3] - both[1]);
+    if (now) {
+      const d = this.d, x = Math.floor((now[0] / R - 4) * d) / d, y = Math.floor((now[1] / R - 4) * d) / d;
+      g.save(); g.beginPath(); g.rect(x, y, Math.ceil((now[2] / R + 4) * d) / d - x, Math.ceil((now[3] / R + 4) * d) / d - y); g.clip();
+      g.imageSmoothingQuality = 'high'; g.drawImage(S.c, 0, 0, W, H, 0, 0, this.w, this.h); g.restore();
+    }
     for (const p of this.parts) if (!p.off && !ghosts.includes(p)) for (const t of p.text) this.paintText(t, R);
     for (let i = 0; i < this.parts.length; i++) if (this.parts[i].giz) this.gizmo(i);
     if (!M.scene) this.compass(ink);
@@ -184,13 +205,20 @@ window.Viewer = class {
     if (still) return;
     /* drop detail if this computer finds it heavy */
     this.cost = this.cost * .9 + Math.min(40, performance.now() - t0) * .1;
-    if (this.cost > 8 && this.ss > 1) { this.ss = 1; this.cost = 6; }
+    if (this.cost > 9 && this.ss > 1) { this.ss -= .5; this.cost = 6; if (this.calmed) this.tired = true; }
     else if (this.cost > 14 && this.q > .55) { this.q *= .8; this.cost = 6; }
-    this.later = setTimeout(() => this.draw(false, true), 160);
+    this.sharpen();
   }
+  /* while a model is built there is more to draw, so its edges are smoothed a little less */
+  ease(built) {
+    this.calmed = built;
+    if (!this.tired) this.ss = built && this.ss > 1 && this.cost < 4.5 ? 2 : 1.5;
+  }
+  /* the sharper picture waits until the cards have stopped sliding */
+  sharpen() { this.later = setTimeout(() => Viewer.sliding?.() ? this.sharpen() : this.draw(false, true), 160); }
   /* fill a part's triangles row by row, nearest surface wins */
   fill(p, l, count) {
-    const { tri: T, nor: N, col: K, s, tones, glow } = p, { px, zb, W, H } = this, lx = l[0], ly = l[1], lz = l[2];
+    const { tri: T, nor: N, col: K, s, tones, glow } = p, { px, zb, W, H, row } = this, lx = l[0], ly = l[1], lz = l[2];
     const light = j => { const d = N[j] * lx + N[j + 1] * ly + N[j + 2] * lz, t = 200 * (N[j + 3] * (.56 + .6 * (d > 0 ? d : 0)) + glow); return t > 255 ? 255 : t; };
     for (let t = 0; t < count; t++) {
       const a = T[t * 3] * 3, b = T[t * 3 + 1] * 3, c = T[t * 3 + 2] * 3;
@@ -211,7 +239,7 @@ window.Viewer = class {
         if (ey <= q !== ay <= q) { x = ex + (q - ey) * ea; if (x < l0) l0 = x; if (x > r0) r0 = x; }
         const x0 = Math.max(0, Math.ceil(l0 - .5)), x1 = Math.min(W, Math.ceil(r0 - .5));
         let z = az + (x0 + .5 - ax) * zx + (q - ay) * zy, i = ai + (x0 + .5 - ax) * ix + (q - ay) * iy;
-        for (let o = y * W + x0, e = y * W + x1; o < e; o++, z += zx, i += ix) if (z > zb[o]) { zb[o] = z; px[o] = tone[i < 0 ? 0 : i > 255 ? 255 : i | 0]; }
+        for (let o = y * row + x0, e = y * row + x1; o < e; o++, z += zx, i += ix) if (z > zb[o]) { zb[o] = z; px[o] = tone[i < 0 ? 0 : i > 255 ? 255 : i | 0]; }
       }
     }
   }
@@ -222,18 +250,37 @@ window.Viewer = class {
     for (const a of [0, .5, 1]) {
       const q = t.p.map((v, d) => v + t.u[d] / n * a * t.h * 4.6 + (d === 2 ? t.h * .4 : 0)), [x, y, z] = this.spot(...q);
       const X = Math.round(x * R), Y = Math.round(y * R);
-      if (X >= 0 && Y >= 0 && X < this.W && Y < this.H && this.zb[Y * this.W + X] > z / this.k + .45) return;
+      if (X >= 0 && Y >= 0 && X < this.W && Y < this.H && this.zb[Y * this.row + X] > z / this.k + .45) return;
     }
     const at = this.spot(...t.p);
     g.save(); g.transform(u[0] * h, u[1] * h, -e[0] * h, -e[1] * h, at[0], at[1]);
     g.fillStyle = t.w; g.font = 'bold 27px Arial,sans-serif'; g.fillText(t.t, 0, 0); g.restore();
   }
   /* outline of a part still to come */
-  trace(g, { tri: T, s, outer }) {
-    for (let t = 0; t < outer * 3; t += 3) {
-      const a = T[t] * 3, b = T[t + 1] * 3, c = T[t + 2] * 3;
-      if ((s[b] - s[a]) * (s[c + 1] - s[a + 1]) - (s[c] - s[a]) * (s[b + 1] - s[a + 1]) >= 0) continue;
-      g.moveTo(s[a], s[a + 1]); g.lineTo(s[b], s[b + 1]); g.lineTo(s[c], s[c + 1]); g.closePath();
+  trace(g, p) {
+    const { tri: T, s, outer } = p, E = outer * 3, after = e => e % 3 === 2 ? e - 2 : e + 1;
+    if (!p.mate) {
+      /* which two triangles share each edge */
+      const at = new Map(), mate = p.mate = new Int32Array(E).fill(-1);
+      for (let e = 0; e < E; e++) {
+        const a = T[e], b = T[after(e)], o = at.get(b * 65536 + a);
+        if (o !== undefined) { mate[e] = o; mate[o] = e; at.delete(b * 65536 + a); } else at.set(a * 65536 + b, e);
+      }
+      p.front = new Uint8Array(outer); p.from = new Int32Array(p.n); p.more = new Int32Array(E);
+    }
+    const { mate, front, from, more } = p;
+    for (let t = 0; t < outer; t++) {
+      const a = T[t * 3] * 3, b = T[t * 3 + 1] * 3, c = T[t * 3 + 2] * 3;
+      front[t] = (s[b] - s[a]) * (s[c + 1] - s[a + 1]) - (s[c] - s[a]) * (s[b + 1] - s[a + 1]) < 0 ? 1 : 0;
+    }
+    /* edges between two visible triangles cancel out; the rest join up into closed outlines */
+    from.fill(-1);
+    for (let e = 0; e < E; e++) if (front[e / 3 | 0] && (mate[e] < 0 || !front[mate[e] / 3 | 0])) { more[e] = from[T[e]]; from[T[e]] = e; }
+    for (let v = 0; v < p.n; v++) while (from[v] >= 0) {
+      let at = v;
+      g.moveTo(s[v * 3], s[v * 3 + 1]);
+      while (from[at] >= 0) { const e = from[at]; from[at] = more[e]; at = T[after(e)]; g.lineTo(s[at * 3], s[at * 3 + 1]); }
+      g.closePath();
     }
   }
   line(a, b, c, w, alpha = 1) {
@@ -387,4 +434,4 @@ window.Viewer = class {
     });
   }
 };
-const AX = ['#ff4d5e', '#8fce3c', '#4b9dff'];
+const TONES = new Map(), AX = ['#ff4d5e', '#8fce3c', '#4b9dff'];

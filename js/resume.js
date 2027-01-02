@@ -20,7 +20,30 @@ const under = cards.map(c => {
   return u;
 });
 /* only the current card and its neighbours are ever drawn */
-const paint = () => cards.forEach((c, i) => { if (Math.abs(i - target) < 2) viewers.get(c)?.ask(); });
+const paint = () => cards.forEach((c, i) => { if (Math.abs(i - target) < 2 && !(i === target && (sraf || told))) viewers.get(c)?.ask(); });
+Viewer.sliding = () => raf;
+/* each model is its own file; the open card's comes first and the rest follow in the background */
+const fetched = new Map();
+function fetchModel(v) {
+  const k = v.fig.dataset.model, M = v.M;
+  if (M.parts) return Promise.resolve();
+  if (!fetched.has(k)) fetched.set(k, new Promise(ok => {
+    const s = document.createElement('script');
+    s.src = `js/models/${k}.js?v=${M.v}`; s.onload = ok; s.onerror = () => { M.gone = true; ok(); };
+    document.head.append(s);
+  }).then(paint));
+  return fetched.get(k);
+}
+/* and is unpacked while nothing else is going on, not in the middle of a slide */
+const spare = () => new Promise(ok => window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 4000 }) : setTimeout(ok, 200));
+async function fetchRest() {
+  const near = [...viewers].sort((a, b) => Math.abs(cards.indexOf(a[0]) - target) - Math.abs(cards.indexOf(b[0]) - target));
+  for (const [, v] of near) {
+    await fetchModel(v);
+    do await spare(); while (raf);
+    if (v.M.parts) v.parts;
+  }
+}
 
 /* ---- deck ---- */
 /* if this computer cannot keep up while cards move, switch to a plainer look */
@@ -31,6 +54,15 @@ function pace(ms) {
   if (slow > 36) { lite = true; root.classList.add('lite'); draw(); paint(); }
 }
 let pos = 0, vel = 0, target = -1, step = 1, raf = 0, last = 0;
+/* 3D pictures are drawn on every frame of an ordinary screen, and on every 2nd, 3rd or 4th of a faster
+   one: always the same number, so the turning is even */
+let hz = 16.7, skip = 0;
+function beat(gap) {
+  if (gap > 2 && gap < 40) hz = hz * .94 + gap * .06;
+  if (++skip < Math.floor(16.7 / hz + .3)) return false;
+  skip = 0;
+  return true;
+}
 const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
 
 function layout() { step = cards[0].offsetWidth + Math.max(14, innerWidth * .018); draw(); }
@@ -200,12 +232,14 @@ function tell(card) {
   const v = viewers.get(card);
   if (!v || !moving()) return;
   const S = STORIES[v.fig.dataset.model], say = $('.tale', v.fig), all = say ? $$('li', say) : [];
-  let t = 0, was = performance.now();
-  v.calm = !!say; v.busy = 0;
+  let t = 0, was = performance.now(), prev = was;
+  v.calm = !!say; v.busy = 0; v.ease(true);
   say?.classList.add('on');
   told = requestAnimationFrame(function play(now) {
     told = requestAnimationFrame(play);
-    if (now - was < (lite ? 48 : v.cost > 5 ? 30 : 14)) return;
+    const due = beat(now - prev); prev = now;
+    /* a slow computer keeps most of its time for everything else */
+    if (!due || now - was < (lite ? Math.max(30, v.cost * 4) : v.cost > 5 ? v.cost * 3 : 0) - 2) return;
     const dt = Math.min(.2, (now - was) / 1000); t += dt; was = now;
     v.orbit(dt);
     if (S) {
@@ -230,8 +264,13 @@ function build(card) {
   /* a card must never stay blank because its build was skipped */
   missed = document.hidden;
   if (!moving() || missed) { $$(UNITS, card).forEach(clear); return; }
+  let view = viewers.get(card);
+  if (view && !view.M.parts) {
+    if (!view.M.gone) { fetchModel(view).then(() => { if (cards[target] === card && !sraf) build(card); }); return; }
+    view = null; /* its file did not arrive, so the card does without */
+  }
   /* whatever is below the fold is simply there when you scroll to it */
-  const fold = $('.body', card).getBoundingClientRect().bottom, all = $$(UNITS, card);
+  const fold = $('.body', card).getBoundingClientRect().bottom, all = $$(UNITS, card).filter(el => view || !el.viewer);
   const now = all.filter(el => el.getClientRects().length && el.getBoundingClientRect().top < fold);
   all.forEach(el => { if (!now.includes(el)) clear(el); });
   now.forEach(el => el.classList.add('todo'));
@@ -245,15 +284,15 @@ function build(card) {
     if (!plan) { plan = document.createElementNS(svg.namespaceURI, 'g'); plan.setAttribute('class', 'plan'); svg.prepend(plan); }
     plan.append(el.firstElementChild.cloneNode());
   }
-  const view = viewers.get(card);
   card.classList.add('building');
   left = new Set(now); total = now.length;
   agents.forEach((a, i) => { const s = i / agents.length * 6.28; a.x = innerWidth * (.5 + .42 * Math.cos(s)); a.y = innerHeight * (.5 + .46 * Math.sin(s)); take(a, card, -i * .05); });
-  if (view) { view.held = false; view.glideId = null; view.yaw = view.M.yaw - 50; view.pitch = view.M.pitch + 8; }
+  if (view) { view.held = false; view.glideId = null; view.ease(false); view.yaw = view.M.yaw - 50; view.pitch = view.M.pitch + 8; }
   label();
   slast = performance.now(); cancelAnimationFrame(sraf);
+  let drawn = slast;
   sraf = requestAnimationFrame(function work(t) {
-    const dt = Math.min(.2, (t - slast) / 1000); slast = t;
+    const due = beat(t - slast), dt = Math.min(.2, (t - slast) / 1000); slast = t;
     for (const a of agents) {
       if (!a.el) { if (queue.length) take(a, card); continue; }
       a.t += dt * clamp(total / 15, 1, 1.8); /* busy cards build a little faster */
@@ -263,7 +302,7 @@ function build(card) {
       if (a.t >= s.t) { a.t = 0; a.steps.shift(); if (!a.steps.length) done(a); }
       a.cur.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
     }
-    if (view) { view.turn(left.size / total, dt); view.draw(true); }
+    if (view && (due || !left.size)) { view.turn(left.size / total, Math.min(.2, (t - drawn) / 1000)); drawn = t; view.draw(true); }
     if (left.size) sraf = requestAnimationFrame(work); else { finish(); tell(card); }
   });
 }
@@ -481,4 +520,5 @@ for (const a of $$('a[href^="mailto:"]')) a.addEventListener('click', async e =>
 prepare();
 layout();
 if (!show(location.hash.slice(1), true)) go(0, true);
+fetchRest();
 }
