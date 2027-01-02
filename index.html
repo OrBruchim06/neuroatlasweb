@@ -172,9 +172,6 @@ section>header{align-items:center}
 .gear svg{display:block;width:100%;height:100%;overflow:visible}
 .gear{height:clamp(170px,34vh,330px);margin-top:24px}
 .edu,.hours+*{position:relative}
-.heart{height:auto;max-width:1000px}
-.motion .now-on .ecg{stroke-dasharray:1;animation:trace 2.6s linear both}
-@keyframes trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @media(min-width:900px){
   .now li a{padding:8px 0;line-height:1.35}
   }
@@ -293,6 +290,9 @@ section>header{align-items:center}
 .dim{will-change:opacity;position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(90deg,#080411,#0804118c);opacity:0;display:none}
 .dim.r{background:linear-gradient(270deg,#080411,#0804118c)}
 .deck .dim{display:block}.lite .dim{display:none}
+
+/* the two shadowing entries, one above the other beside the operating room */
+@media(min-width:900px){.deck #clinical .hours{grid-template-columns:minmax(0,1fr);gap:40px;padding-top:32px}.deck #clinical .hours p{margin-top:8px;max-width:30em}}
 
 /* more below */
 .more{display:none}
@@ -543,7 +543,7 @@ html:not(.motion) *{transition:none!important}
   <div class="body pad"><div class="hours">
     <div><b>33 hours</b><p>Physician shadowing at Duke: neurosurgery, craniomaxillofacial surgery, psychiatry and TMS/ECT.</p></div>
     <div><b>19 hours</b><p>Physician shadowing in Shanghai: pediatric neurosurgery, pediatric neurosurgery clinic and neonatal surgery.</p></div>
-  </div><figure class="gear heart"><svg viewBox="0 0 1000 230" role="img" aria-label="A heart trace on chart paper and a stethoscope" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><g class="part"><rect x="240" y="18" width="756" height="194" rx="8" fill="#fdeef0" stroke="none"/><g stroke="#f3b9c4" stroke-width="1.500"><path d="M267 18v194"/><path d="M294 18v194"/><path d="M321 18v194"/><path d="M348 18v194"/><path d="M375 18v194"/><path d="M402 18v194"/><path d="M429 18v194"/><path d="M456 18v194"/><path d="M483 18v194"/><path d="M510 18v194"/><path d="M537 18v194"/><path d="M564 18v194"/><path d="M591 18v194"/><path d="M618 18v194"/><path d="M645 18v194"/><path d="M672 18v194"/><path d="M699 18v194"/><path d="M726 18v194"/><path d="M753 18v194"/><path d="M780 18v194"/><path d="M807 18v194"/><path d="M834 18v194"/><path d="M861 18v194"/><path d="M888 18v194"/><path d="M915 18v194"/><path d="M942 18v194"/><path d="M969 18v194"/><path d="M240 45.7h756"/><path d="M240 73.4h756"/><path d="M240 101.1h756"/><path d="M240 128.8h756"/><path d="M240 156.5h756"/><path d="M240 184.2h756"/></g></g><g class="part"><path class="ecg" pathLength="1" d="M250 128l26 0q8-16 16 0l14 0 6 8 10-74 12 98 8-32 16 0q12-26 26 0l26 0l26 0q8-16 16 0l14 0 6 8 10-74 12 98 8-32 16 0q12-26 26 0l26 0l26 0q8-16 16 0l14 0 6 8 10-74 12 98 8-32 16 0q12-26 26 0l26 0l26 0q8-16 16 0l14 0 6 8 10-74 12 98 8-32 16 0q12-26 26 0l26 0L986 128" stroke="#1f1430" stroke-width="5"/></g><g class="part"><path d="M30 22q-14 2-12 18 4 62 50 66 46-4 50-66 2-16-12-18" stroke-width="8"/><path d="M68 106v34q0 62 56 62 50 0 50-50v-12" stroke-width="8" stroke="#74aaf0"/></g><g class="part"><circle cx="174" cy="116" r="27" fill="var(--glass)"/><circle cx="174" cy="116" r="14" fill="#dba679" stroke-width="3.500"/></g></svg></figure></div>
+  </div></div>
 </section>
 <section id="contact" class="card">
   <figure class="scene" data-model="neuron" data-at=".8 .54 .54 .68" aria-hidden="true"><canvas></canvas></figure>
