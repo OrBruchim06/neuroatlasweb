@@ -375,7 +375,7 @@ window.Viewer = class {
     g.drawImage(this.canvas, 0, (this.h - h) * this.d, this.w * this.d, h * this.d, 0, 0, W, H);
   }
   ask() { if (!this.raf) this.raf = requestAnimationFrame(() => this.draw()); }
-  rest(i) { const p = this.parts[i]; p.off = p.giz = null; p.ang = p.glow = 0; this.ask(); }
+  rest(i) { if (!this.M.parts) return; const p = this.parts[i]; p.off = p.giz = null; p.ang = p.glow = 0; this.ask(); }
   /* while being built, the model slowly turns toward its resting view */
   turn(share, dt) { if (!this.held) { this.yaw += (this.M.yaw - 50 * share - this.yaw) * Math.min(1, dt * 2.2); this.pitch += (this.M.pitch - this.pitch) * Math.min(1, dt * 3); } }
 

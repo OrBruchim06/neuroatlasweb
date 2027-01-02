@@ -5,6 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Or Bruchim</title>
 <meta name="description" content="Or Bruchim is a neuroscience student at Duke University. Research, publications, skills and projects, including an interactive 3D brain atlas.">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="canonical" href="https://neuronova.net/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://neuronova.net/">
+<meta property="og:title" content="Or Bruchim">
+<meta property="og:description" content="Neuroscience student at Duke. Research, publications, and a 3D brain atlas you can take apart.">
+<meta property="og:image" content="https://neuronova.net/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Or Bruchim, neuroscience at Duke, beside a low-poly 3D brain">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 :root{color-scheme:dark;
   --bg:#170e24;--ink:#f3eef9;--soft:#b9aecb;
@@ -29,6 +41,13 @@ nav::-webkit-scrollbar{display:none}
 nav a{flex:none;padding:14px 9px 11px;font-size:17px;font-weight:700;text-decoration:none;border-bottom:4px solid transparent;color:var(--soft)}
 nav a:hover{color:var(--ink)}
 nav a.on{color:var(--ink);border-color:var(--c)}
+#pbtn svg{width:10px;height:6px;margin-left:5px;vertical-align:2px}
+#pmenu{position:fixed;z-index:30;width:min(290px,calc(100vw - 20px));padding:7px;border-radius:14px;background:#241636;border:1px solid var(--line);box-shadow:0 18px 44px #000a}
+#pmenu[hidden]{display:none}
+#pmenu a{display:block;padding:9px 12px;border-radius:9px;text-decoration:none;line-height:1.25}
+#pmenu b{display:block;font-size:18px}#pmenu span{color:var(--soft);font-size:16px}
+#pmenu a:hover,#pmenu a:focus-visible{background:#3a2752}
+#pmenu a.on{box-shadow:inset 3px 0 0 var(--occipital)}
 .pad,nav{padding-inline:max(clamp(18px,4vw,52px),(100% - 1120px)/2)}
 #top{padding-block:clamp(30px,5vw,64px) clamp(34px,5vw,60px)}
 h1{font-size:clamp(46px,7.2vw,88px);font-weight:700;line-height:.98;letter-spacing:-.015em}
@@ -71,6 +90,7 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
 .pubs time{font-weight:700;font-size:20px;line-height:1.3}
 .pubs h3{font-size:21px;font-weight:700;line-height:1.3;text-wrap:pretty}
 .pubs p{color:var(--soft);margin-top:5px}.pubs p b{color:var(--ink)}
+.pubs .gist{color:var(--ink);text-wrap:pretty}
 .pubs mark{display:inline-block;background:var(--c);color:var(--dark);border-radius:99px;padding:1px 10px;font-size:16px;font-weight:700;margin-top:8px}
 
 .skills,.hours{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:30px 34px;padding-top:22px}
@@ -271,7 +291,7 @@ x-t.on{box-shadow:2px 0 var(--a)}x-t.off{color:transparent}
 .motion summary i{transition:transform .25s}.motion summary:hover i{transform:scale(1.14)}
 html:not(.motion) *{transition:none!important}
 @media print{
-  #toast,#swarm,.under,.more,.ghost,nav,.btn,header button,figure,summary i{display:none!important}
+  #toast,#swarm,.under,.more,.ghost,nav,.btn,header button,figure,summary i,#pmenu{display:none!important}
   html,body,main,.card,.body{position:static!important;height:auto!important;width:auto!important;overflow:visible!important;transform:none!important;visibility:visible!important;display:block!important;box-shadow:none!important}
   .todo{opacity:1!important}
 }
@@ -287,11 +307,17 @@ html:not(.motion) *{transition:none!important}
   <a href="#research" style="--c:var(--motor)">Research</a>
   <a href="#publications" style="--c:var(--temporal)">Publications</a>
   <a href="#skills" style="--c:var(--parietal)">Skills</a>
-  <a href="#projects" style="--c:var(--occipital)">Projects</a>
+  <a href="#projects" id="pbtn" aria-haspopup="true" aria-expanded="false" aria-controls="pmenu" style="--c:var(--occipital)">Projects<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
   <a href="#leadership" style="--c:var(--frontal)">Leadership</a>
   <a href="#clinical" style="--c:var(--brainstem)">Clinical</a>
   <a href="#contact" style="--c:var(--motor)">Contact</a>
 </nav>
+<div id="pmenu" hidden>
+  <a href="#p-atlas"><b>The Sectioned Brain</b><span>3D brain atlas</span></a>
+  <a href="#p-docs"><b>BetterDocs</b><span>Chrome extension for Google Docs</span></a>
+  <a href="#p-archer"><b>Archer in 3D</b><span>Piper Archer to walk around</span></a>
+  <a href="#p-oral"><b>Archer oral trainer</b><span>Private pilot oral practice</span></a>
+</div>
 <main>
 <section id="top" class="card">
 <div class="body pad">
@@ -302,6 +328,7 @@ html:not(.motion) *{transition:none!important}
     <a class="btn main" href="mailto:or.bruchim@duke.edu">or.bruchim@duke.edu</a>
     <a class="btn" href="https://linkedin.com/in/orbruchim" target="_blank" rel="noopener">LinkedIn</a>
     <a class="btn" href="https://scholar.google.com/citations?user=uHGuLJQAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a>
+    <a class="btn" href="or-bruchim-resume.pdf" target="_blank" rel="noopener">Resume (PDF)</a>
   </div>
   </div>
   <div class="now">
@@ -381,13 +408,13 @@ html:not(.motion) *{transition:none!important}
   <div class="body pad">
     <ul class="pubs">
       <li><time>2025</time><div><h3><a href="https://doi.org/10.1093/isd/ixaf027" target="_blank" rel="noopener">Newly sequenced genomes reveal patterns of gene family expansion in select dragonflies (Odonata: Anisoptera)</a></h3>
-        <p>Tolman, E. R., Beatty, C. D., Frandsen, P. B., Bush, J., <b>Bruchim, O. R.</b>, et al. <cite>Insect Systematics and Diversity</cite>, 9(4), 8.</p></div></li>
+        <p>Tolman, E. R., Beatty, C. D., Frandsen, P. B., Bush, J., <b>Bruchim, O. R.</b>, et al. <cite>Insect Systematics and Diversity</cite>, 9(4), 8.</p><p class="gist">Two dragonfly families gained extra genes that seem to fit how they live: in one, genes that may help it cope with poor water, and in the other, genes linked to the senses. I helped with the formal analysis and the writing.</p></div></li>
       <li><time>2023</time><div><h3><a href="https://doi.org/10.48156/1388.2023.1917241" target="_blank" rel="noopener">Changes in effective population size of Odonata in response to climate change revealed through genomics</a></h3>
-        <p>Tolman, E. R.*, <b>Bruchim, O. R.*</b>, Driever, E. S., et al. <cite>International Journal of Odonatology</cite>, 26.</p><mark>Co-first author</mark></div></li>
-      <li><time>2023</time><div><h3>A Comparative Analysis of Neurofeedback Techniques for Assessing and Alleviating Psychological Stress</h3>
-        <p><b>Bruchim, O. R.</b>, Li, N., &amp; Zeng, F. <cite>UReCA: The NCHC Journal of Undergraduate Research &amp; Creative Activity</cite>.</p><mark>First author</mark></div></li>
+        <p>Tolman, E. R.*, <b>Bruchim, O. R.*</b>, Driever, E. S., et al. <cite>International Journal of Odonatology</cite>, 26.</p><p class="gist">We used DNA to estimate how the populations of three dragonfly and damselfly species changed with past climate. All three shrank long ago but have stayed fairly stable for the last 100,000 years.</p><mark>Co-first author</mark></div></li>
+      <li><time>2023</time><div><h3><a href="https://nchcureca.com/2026/11/03/a-comparative-analysis-of-neurofeedback-techniques-for-assessing-and-alleviating-psychological-stress/" target="_blank" rel="noopener">A Comparative Analysis of Neurofeedback Techniques for Assessing and Alleviating Psychological Stress</a></h3>
+        <p><b>Bruchim, O. R.</b>, Li, N., &amp; Zeng, F. <cite>UReCA: The NCHC Journal of Undergraduate Research &amp; Creative Activity</cite>.</p><p class="gist">We reviewed 19 publications on easing stress with neurofeedback, where people learn to adjust their own brain activity. It looks promising, and 3D games seemed to work best, but many of the studies were small or had no control group.</p><mark>First author</mark></div></li>
       <li><time>2023</time><div><h3>Evaluating Decision Making Using EEG: A Literature Review</h3>
-        <p><b>Bruchim, O. R.</b>, Bentzen, Q., &amp; Russo, G. M. International Society for Neuroregulation &amp; Research Annual Conference.</p><mark>First author, poster</mark></div></li>
+        <p><b>Bruchim, O. R.</b>, Bentzen, Q., &amp; Russo, G. M. International Society for Neuroregulation &amp; Research Annual Conference.</p><p class="gist">I reviewed published EEG studies on how brain signals relate to bias in the way people make decisions.</p><mark>First author, poster</mark></div></li>
     </ul>
   </div>
 </section>
@@ -484,7 +511,7 @@ html:not(.motion) *{transition:none!important}
   <div class="body pad edu">
     <h3>Say hello</h3>
     <p>Click my email to copy it, or find me on LinkedIn.</p>
-    <div class="links"><a class="btn main" href="mailto:or.bruchim@duke.edu">or.bruchim@duke.edu</a><a class="btn" href="https://linkedin.com/in/orbruchim" target="_blank" rel="noopener">LinkedIn</a><a class="btn" href="#top">Back to the start</a></div>
+    <div class="links"><a class="btn main" href="mailto:or.bruchim@duke.edu">or.bruchim@duke.edu</a><a class="btn" href="https://linkedin.com/in/orbruchim" target="_blank" rel="noopener">LinkedIn</a><a class="btn" href="or-bruchim-resume.pdf" target="_blank" rel="noopener">Resume (PDF)</a><a class="btn" href="#top">Back to the start</a></div>
   </div>
 </section>
 </main>
@@ -492,8 +519,8 @@ html:not(.motion) *{transition:none!important}
 
 <div id="toast" role="status"></div>
 <script src="js/models-data.js?v=12"></script>
-<script src="js/models.js?v=11"></script>
+<script src="js/models.js?v=12"></script>
 <script src="js/stories.js?v=4"></script>
-<script src="js/resume.js?v=22"></script>
+<script src="js/resume.js?v=23"></script>
 </body>
 </html>

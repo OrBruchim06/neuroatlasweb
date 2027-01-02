@@ -149,6 +149,48 @@ addEventListener('keydown', e => {
   if (to !== null) { e.preventDefault(); go(to); }
 });
 
+/* the four projects, listed under their menu link */
+const pbtn = $('#pbtn'), pmenu = $('#pmenu'), picks = $$('a', pmenu);
+let pwait = 0, tapped = false, due = false;
+function list(open) {
+  clearTimeout(pwait); due = false;
+  if (open === !pmenu.hidden) return;
+  pmenu.hidden = !open; pbtn.setAttribute('aria-expanded', open);
+  if (!open) return;
+  const r = pbtn.getBoundingClientRect(), w = pmenu.offsetWidth;
+  pmenu.style.top = r.bottom + 2 + 'px';
+  pmenu.style.left = clamp(r.left + r.width / 2 - w / 2, 10, innerWidth - w - 10) + 'px';
+  for (const a of picks) a.classList.toggle('on', a.hash === '#' + cards[target]?.id);
+}
+const soon = (open, ms) => { clearTimeout(pwait); pwait = setTimeout(list, ms, open); };
+/* a mouse opens it by pointing; a tap or Enter goes to the projects and opens it there */
+for (const el of [pbtn, pmenu]) {
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') soon(true, 90); });
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') soon(false, 260); });
+}
+pbtn.addEventListener('pointerdown', e => { tapped = e.pointerType !== 'mouse'; });
+/* on a phone the menu bar slides to the link first, so the list waits for it to stop */
+pbtn.addEventListener('click', () => { const shut = tapped && !pmenu.hidden; due = tapped && !shut; soon(!shut, due ? 200 : 0); });
+pmenu.addEventListener('click', () => list(false));
+nav.addEventListener('scroll', () => due ? soon(true, 150) : list(false), { passive: true });
+document.addEventListener('pointerdown', e => { if (!pmenu.contains(e.target) && !pbtn.contains(e.target)) list(false); });
+addEventListener('wheel', () => list(false), { passive: true });
+addEventListener('resize', () => list(false));
+pbtn.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey && !pmenu.hidden)) { e.preventDefault(); list(true); picks[0].focus(); }
+});
+pmenu.addEventListener('keydown', e => {
+  const i = picks.indexOf(document.activeElement), to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : null;
+  if (to !== null) { e.preventDefault(); picks[(to + picks.length) % picks.length].focus(); }
+  else if (e.key === 'Tab') { e.preventDefault(); list(false); (e.shiftKey ? pbtn : pbtn.nextElementSibling).focus(); }
+});
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || pmenu.hidden) return;
+  const back = pmenu.contains(document.activeElement);
+  list(false);
+  if (back) pbtn.focus();
+});
+
 let touch = null;
 main.addEventListener('touchstart', e => {
   const p = e.touches[0];
