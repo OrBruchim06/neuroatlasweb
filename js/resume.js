@@ -559,7 +559,7 @@ if (!show(location.hash.slice(1), true)) go(0, true);
 /* opening the site with #toggle-goatcounter leaves this browser out of the counts; once the script has read it, it goes */
 if (own && !window.goatcounter?.count) {
   history.replaceState(null, '', '#toggle-goatcounter');
-  $('#gc').addEventListener('load', () => history.replaceState(null, '', location.pathname));
+  addEventListener('load', () => history.replaceState(null, '', location.pathname));
 }
 fetchRest();
 }
