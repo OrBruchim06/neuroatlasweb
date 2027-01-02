@@ -11,12 +11,43 @@ if (document.documentElement.classList.contains('deck')) {
   let W = 0, H = 0, want = 0, cells = [], last = 0, looked = 0, cost = 0, share = 1, tile = null, card = null;
   let now = [181, 146, 234], goal = now, dye = '', shown = '';
 
-  const cell = o => { const z = rnd(); return { x: rnd() * W, y: rnd() * H, z, r: 17 + z * 38, full: 17 + z * 38, a: rnd() * TAU, v: 5 + z * 13, n: [rnd() * TAU, rnd() * TAU], age: rnd() * 12, due: 4 + rnd() * 12, ...o }; };
+  /* the emptiest of a few random places, so the cells stay spread over the whole screen */
+  const EDGE = 90;
+  function spot() {
+    let best = null, far = -1;
+    for (let i = 0; i < 14; i++) {
+      const x = rnd() * (W + 2 * EDGE) - EDGE, y = rnd() * (H + 2 * EDGE) - EDGE;
+      let d = 1e12;
+      for (const c of cells) if (!c.out) d = Math.min(d, (c.x - x) ** 2 + (c.y - y) ** 2);
+      if (d > far) { far = d; best = { x, y }; }
+    }
+    return best;
+  }
+  /* cells drift both ways and gently keep their distance; the most crowded one fades when there are too many */
+  function spread(dt) {
+    const gap = Math.sqrt((W + 2 * EDGE) * (H + 2 * EDGE) / Math.max(1, cells.length)) * 1.15;
+    let worst = null, most = 0, count = 0;
+    for (const c of cells) { c.fx = c.fy = c.near = 0; if (!c.out) count++; }
+    for (let i = 0; i < cells.length; i++) for (let j = i + 1; j < cells.length; j++) {
+      const a = cells[i], b = cells[j], x = b.x - a.x, y = b.y - a.y, d = Math.hypot(x, y) || 1;
+      if (d >= gap) continue;
+      const k = 1 - d / gap, u = x / d * k, v = y / d * k;
+      a.fx -= u; a.fy -= v; b.fx += u; b.fy += v; a.near += k; b.near += k;
+    }
+    for (const c of cells) {
+      c.x += Math.max(-1.5, Math.min(1.5, c.fx)) * 16 * dt; c.y += Math.max(-1.5, Math.min(1.5, c.fy)) * 16 * dt;
+      c.f = lim(c.f + (c.out ? -dt : dt) / 2.5);
+      if (!c.out && !c.going && c.near > most) { most = c.near; worst = c; }
+    }
+    if (count > want && worst) worst.out = true;
+    for (; count < want; count++) cells.push(cell({ ...spot(), f: 0 }));
+  }
+  const cell = o => { const z = rnd(); return { ...(o ? null : spot()), z, f: 1, way: rnd() < .5 ? -1 : 1, r: 17 + z * 38, full: 17 + z * 38, a: rnd() * TAU, v: 5 + z * 13, n: [rnd() * TAU, rnd() * TAU], age: rnd() * 12, due: 4 + rnd() * 12, ...o }; };
   function size() {
     const w = W, h = H;
     W = canvas.width = innerWidth; H = canvas.height = innerHeight; tile = null;
     want = Math.round(Math.min(72, Math.max(18, W * H / 25000)) * share);
-    for (const c of cells) { c.x *= W / w; c.y *= H / h; }
+    if (w) for (const c of cells) { c.x *= W / w; c.y *= H / h; }
     while (cells.length < want) cells.push(cell());
   }
   /* follow the open tile: its colour, and the area it hides */
@@ -46,15 +77,16 @@ if (document.documentElement.classList.contains('deck')) {
     now = now.map((v, i) => v + (goal[i] - v) * Math.min(1, dt * 3.5));
     const hue = `rgb(${now.map(Math.round)})`, born = [], hidden = tile && card.style.transform === 'none' && tile;
     paint(hue); g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+    spread(dt);
     for (const c of cells) {
-      c.x += dt * c.v; c.y += dt * (Math.sin(t * .2 + c.a) * 4 - c.v * .2); c.age += dt; c.r += (c.full - c.r) * dt * .35;
+      c.x += dt * c.v * c.way; c.y += dt * (Math.sin(t * .2 + c.a) * 4 - c.v * .2); c.age += dt; c.r += (c.full - c.r) * dt * .35;
       if (c.push) { c.x += Math.cos(c.pa) * c.push * dt; c.y += Math.sin(c.pa) * c.push * dt; c.push *= 1 - dt * .9; }
       /* the nucleus splits first, then the cell stretches, pinches and parts */
       let u = lim((c.age - c.due) / 4.5);
       if (u >= 1) {
-        if (cells.length + born.length < want * 1.4) {
+        if (!c.out && cells.length + born.length < want * 1.4) {
           c.gone = true;
-          for (const d of [0, Math.PI]) born.push(cell({ z: c.z, v: c.v, x: c.x + Math.cos(c.a + d) * c.r * .92, y: c.y + Math.sin(c.a + d) * c.r * .92, r: c.r * .7, full: 17 + c.z * 38, age: 0, due: 6 + rnd() * 13, a: c.a + d, pa: c.a + d, push: 16 }));
+          for (const d of [0, Math.PI]) born.push(cell({ z: c.z, v: c.v, way: c.way, x: c.x + Math.cos(c.a + d) * c.r * .92, y: c.y + Math.sin(c.a + d) * c.r * .92, r: c.r * .7, full: 17 + c.z * 38, age: 0, due: 6 + rnd() * 13, a: c.a + d, pa: c.a + d, push: 16 }));
           continue;
         }
         c.age = 0; c.due = 8 + rnd() * 10; u = 0;
@@ -63,18 +95,22 @@ if (document.documentElement.classList.contains('deck')) {
       if (c.x < -R || c.y < -R || c.y > H + R || c.x > W + R) continue;
       if (hidden && c.x - R > hidden[0] && c.x + R < hidden[2] && c.y - R > hidden[1] && c.y + R < hidden[3]) continue;
       const e = ease(lim(u * 1.25 - .25)), s = ease(lim(u * 1.6)), q = e * e, off = c.r * .85 * s, nx = Math.cos(c.a) * off, ny = Math.sin(c.a) * off, z = c.z;
-      g.globalAlpha = .55 + z * .45;
+      g.globalAlpha = (.55 + z * .45) * c.f;
       for (const d of u ? [1, -1] : [0]) g.drawImage(halo, c.x + nx * d - R * .88, c.y + ny * d - R * .88, R * 1.76, R * 1.76);
       outline(c, a => {
         const k = Math.cos(2 * a), wob = .09 * Math.sin(a * 2 + t * .7 + c.n[0]) + .06 * Math.sin(a * 3 - t * .9 + c.n[1]);
         return c.r * (1 + .3 * e) * Math.sqrt(Math.max(.0004, q * k + Math.sqrt(Math.max(0, 1 - q * q * (1 - k * k))))) * (1 + wob * (1 - e));
       }, e ? 28 : 12);
-      g.fillStyle = g.strokeStyle = hue; g.globalAlpha = .26 + z * .32; g.fill(); g.globalAlpha = .3 + z * .5; g.lineWidth = 1 + z * 1.6; g.stroke();
-      g.fillStyle = '#fff'; g.globalAlpha = .3 + z * .22;
+      g.fillStyle = g.strokeStyle = hue; g.globalAlpha = (.26 + z * .32) * c.f; g.fill(); g.globalAlpha = (.3 + z * .5) * c.f; g.lineWidth = 1 + z * 1.6; g.stroke();
+      g.fillStyle = '#fff'; g.globalAlpha = (.3 + z * .22) * c.f;
       for (const d of u ? [1, -1] : [0]) { g.beginPath(); g.ellipse(c.x + nx * d, c.y + ny * d, c.r * (.33 - .13 * Math.sin(s * Math.PI)), c.r * .29, c.a, 0, TAU); g.fill(); }
     }
-    cells = cells.filter(c => !c.gone && c.x < W + 110 && c.y > -110 && c.y < H + 110).concat(born);
-    while (cells.length < want) cells.push(cell({ x: -100 }));
+    cells = cells.filter(c => !c.gone && !(c.out && c.f <= 0)).concat(born);
+    /* out on one side, back in on the other */
+    for (const c of cells) {
+      if (c.x > W + EDGE) c.x = -EDGE; else if (c.x < -EDGE) c.x = W + EDGE;
+      if (c.y > H + EDGE) c.y = -EDGE; else if (c.y < -EDGE) c.y = H + EDGE;
+    }
   }
   function frame(at) {
     requestAnimationFrame(frame);
