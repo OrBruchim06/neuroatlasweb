@@ -19,7 +19,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <style>
 /* type scale, spacing in steps of 8 (4 for the smallest gaps) */
-:root{--t-xs:14px;--t-s:16px;--t-m:18px;--t-l:22px;--t-xl:28px;--t-2xl:36px;--t-3xl:48px;--t-4xl:64px;--t-5xl:88px}
+:root{--t-xs:14px;--t-s:16px;--t-m:18px;--t-l:22px;--t-xl:28px;--t-2xl:36px;--t-3xl:48px;--t-4xl:64px;--t-5xl:88px;--t-6xl:136px}
 :root{color-scheme:dark;
   --bg:#170e24;--ink:#f3eef9;--soft:#b9aecb;
   --line:#3a2d4f;--night:#2a1a3e;--dark:#1f1430;
@@ -276,6 +276,12 @@ section>header{align-items:center}
   .deck .now>h2::before{content:"";position:absolute;z-index:-1;inset:-12px -20px auto;height:var(--tall,0);border-radius:16px;border:1px solid #ffffff1a;background:linear-gradient(160deg,#ffffff1a,#ffffff08 60%);box-shadow:inset 0 1px 0 #ffffff2e}
 }
 @media(min-width:900px){.deck #top .art figcaption{right:46%}}
+/* Home on computers: the name on two lines and a larger intro fill the left side, scaled to the window's width and height */
+@media(min-width:900px){
+  .deck #top .body>div:first-child{align-self:center}
+  .deck #top h1{width:min-content;font-size:clamp(var(--t-4xl),min(9.6vw,16vh),var(--t-6xl));line-height:.9}
+  .deck #top .lead{font-size:clamp(var(--t-m),min(2vw,3.2vh),var(--t-xl));line-height:1.4}
+}
 /* phones and tablets: a finger on an object scrolls or changes tiles, it never turns the object */
 @media(max-width:899px),(pointer:coarse){.deck .art canvas{pointer-events:none!important;cursor:auto}.art figcaption{display:none}}
 /* ambient light: the open tile's colour spills onto the room around it */
