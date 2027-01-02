@@ -100,12 +100,10 @@ function go(i, jump) {
       on ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
       if (on) nav.scrollTo({ left: a.offsetLeft - innerWidth / 3, behavior: moving() ? 'smooth' : 'auto' });
     }
-    $('#count').textContent = `${i + 1} of ${cards.length}`;
-    $('#prev').disabled = !i; $('#next').disabled = i === cards.length - 1;
     try { history.replaceState(null, '', i ? '#' + c.id : location.pathname + location.search); } catch {}
   }
   if (jump || !moving()) { pos = target; vel = 0; draw(); } else wake();
-  if (changed) { paint(); build(cards[i]); label(); }
+  if (changed) { paint(); build(cards[i]); }
 }
 /* open the card that holds an id, and the entry itself if it is one */
 function show(id, jump) {
@@ -182,8 +180,6 @@ document.addEventListener('click', e => {
   if (c && !c.classList.contains('now-on')) { e.preventDefault(); go(cards.indexOf(c)); }
   else if (a && show(a.hash.slice(1))) e.preventDefault();
 });
-$('#prev').addEventListener('click', () => go(target - 1));
-$('#next').addEventListener('click', () => go(target + 1));
 addEventListener('hashchange', () => show(location.hash.slice(1)));
 addEventListener('resize', () => { layout(); paint(); });
 
@@ -205,22 +201,6 @@ let queue = [], left = new Set(), total = 0, sraf = 0, slast = 0;
 const clear = el => { el.viewer?.rest(el.part); el.classList.remove('todo'); el.style.opacity = el.style.maskImage = el.style.transform = el.style.transformOrigin = ''; };
 const ease = p => p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2;
 const mix = (a, b, p) => a + (b - a) * p;
-/* one well per card, filled as far as its card is built */
-const wells = cards.map((c, i) => {
-  const b = document.createElement('button');
-  b.type = 'button'; b.title = $('h1,h2', c).textContent;
-  b.setAttribute('aria-label', `Card ${i + 1}: ${b.title}`);
-  b.style.setProperty('--w', getComputedStyle(c).getPropertyValue('--c') || 'var(--ink)');
-  b.addEventListener('click', () => go(i));
-  $('#wells').append(b);
-  return b;
-});
-function label() {
-  if (target >= 0) wells.forEach((w, i) => {
-    if (i === target) w.style.setProperty('--f', (total ? 100 - left.size / total * 100 : 100) + '%');
-    w.classList.toggle('on', i === target);
-  });
-}
 /* once built, a model keeps turning while its card is open, and some also act out a story */
 let told = 0;
 function hush() {
@@ -258,7 +238,6 @@ function finish() {
   queue = []; total = 0;
   cards.forEach(c => c.classList.remove('building'));
   cancelAnimationFrame(sraf); sraf = 0;
-  label();
 }
 function build(card) {
   /* a card must never stay blank because its build was skipped */
@@ -288,7 +267,6 @@ function build(card) {
   left = new Set(now); total = now.length;
   agents.forEach((a, i) => { const s = i / agents.length * 6.28; a.x = innerWidth * (.5 + .42 * Math.cos(s)); a.y = innerHeight * (.5 + .46 * Math.sin(s)); take(a, card, -i * .05); });
   if (view) { view.held = false; view.glideId = null; view.ease(false); view.yaw = view.M.yaw - 50; view.pitch = view.M.pitch + 8; }
-  label();
   slast = performance.now(); cancelAnimationFrame(sraf);
   let drawn = slast;
   sraf = requestAnimationFrame(function work(t) {
@@ -307,7 +285,7 @@ function build(card) {
   });
 }
 function drop(a) { a.ghost?.remove(); a.ghost = null; a.cur.classList.remove('click'); const b = a.cur.lastElementChild; if (b.textContent !== a.name) b.textContent = a.name; }
-function done(a) { drop(a); clear(a.el); left.delete(a.el); a.el = null; a.box.style.opacity = 0; label(); }
+function done(a) { drop(a); clear(a.el); left.delete(a.el); a.el = null; a.box.style.opacity = 0; }
 function take(a, card, t = 0) {
   const i = queue.findIndex(q => !left.has(q.src) && !left.has(q.after));
   a.cur.style.opacity = queue.length ? 1 : 0;
@@ -461,7 +439,7 @@ function copyOf(a, el, card) {
 document.addEventListener('click', e => {
   for (const el of [...left]) if (el.contains(e.target)) {
     const a = agents.find(a => a.el === el);
-    if (a) done(a); else { queue = queue.filter(q => q.el !== el); clear(el); left.delete(el); label(); }
+    if (a) done(a); else { queue = queue.filter(q => q.el !== el); clear(el); left.delete(el); }
   }
 }, true);
 addEventListener('beforeprint', finish);

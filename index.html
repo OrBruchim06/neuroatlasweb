@@ -120,7 +120,7 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
 /* deck: one card at a time on a curved strip. Without script the page is a normal vertical resume. */
 .deck{--stage:#0d0716;--card:#1b1129;overflow:clip}
 .deck body{height:100vh;height:100dvh;overflow:clip;background:var(--stage)}
-.deck #page{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.deck #page{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);padding-bottom:34px}
 .deck nav{background:none;border:0;padding-inline:max(18px,(100% - 1120px)/2)}
 .deck main{position:relative;perspective:1700px;touch-action:pan-y}
 .deck .card{position:absolute;inset:10px 0 6px;margin:auto;width:min(1120px,84vw);background:var(--card);border-radius:18px;overflow:clip;display:flex;flex-direction:column;box-shadow:0 18px 50px #0003;backface-visibility:hidden}
@@ -140,13 +140,6 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
   .deck .skills h3{margin-bottom:4px}
   .deck .pubs li{padding:14px 0}
 }
-#bar{display:none}
-.deck #bar{display:flex;align-items:center;justify-content:center;gap:10px;padding:4px 14px 10px;min-height:58px}
-#bar button{height:44px;min-width:44px;border:0;border-radius:99px;background:var(--card);color:var(--ink);font:700 17px/1 "Times New Roman",Times,serif;cursor:pointer;display:grid;place-items:center;padding:0 13px}
-#bar button:hover{background:var(--ink);color:var(--bg)}
-#bar button:disabled{opacity:.35;pointer-events:none}
-#count{min-width:4.2em;text-align:center;font-variant-numeric:tabular-nums}
-#bar [hidden]{display:none}@media(max-width:520px){.deck #bar{gap:5px;padding-inline:6px}#count{min-width:3.4em}#bar button{padding-inline:8px;font-size:15px}}
 
 /* lab: notebook paper behind the cards, equipment in them, and a row of wells that fill as cards are built */
 :root{--glass:#2a2140}
@@ -160,18 +153,9 @@ section>header{align-items:center}
 .heart{height:auto;max-width:1000px}
 .motion .now-on .ecg{stroke-dasharray:1;animation:trace 2.6s linear both}
 @keyframes trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-#count{position:absolute;width:1px;min-width:0!important;height:1px;overflow:hidden;clip-path:inset(50%)}
-#wells{display:flex;gap:5px;padding:6px 9px;border:1.5px solid var(--line);border-radius:4px 14px 14px 4px;background:var(--card)}
-#bar #wells button{min-width:0;width:22px;height:22px;padding:0;border-radius:50%;background:linear-gradient(0deg,var(--w) var(--f,0%),transparent var(--f,0%)),var(--stage);box-shadow:inset 0 0 0 1.5px var(--soft);position:relative}
-#bar #wells button::after{content:"";position:absolute;inset:-8px -3px}
-#bar #wells button.on{outline:2.5px solid var(--ink);outline-offset:1.5px}
 @media(min-width:900px){
   .now li a{padding:6px 0;line-height:1.35}
   }
-@media(max-width:700px){
-  .deck #bar{flex-wrap:wrap}#wells{order:-1;margin-inline:calc((100% - 330px)/2)}
-}
-@media print{#wells{display:none!important}}
 
 .deck #top{padding-block:8px}
 #top .ghost{list-style:none}#top .ghost li a{display:grid;text-decoration:none;padding:6px 0;line-height:1.35}#top .ghost li span{color:var(--soft)}
@@ -223,7 +207,6 @@ section>header{align-items:center}
   background:linear-gradient(color-mix(in srgb,var(--c,var(--temporal)) 46%,#1b1129) 9px,color-mix(in srgb,var(--c,var(--temporal)) 20%,#1b1129) 10px);mask-image:linear-gradient(#000,transparent)}
 .under canvas{position:absolute;left:0;top:10px;width:100%;height:54px}
 .lite .under canvas{display:none}
-.deck #bar{position:relative;z-index:1}
 /* the 3D picture is the background of the whole tile; it dims where the text is */
 .deck .art[data-model]{background:none!important}
 @media(min-width:900px){
@@ -283,12 +266,12 @@ x-t.on{box-shadow:2px 0 var(--a)}x-t.off{color:transparent}
 .motion{interpolate-size:allow-keywords}
 .motion details::details-content{height:0;opacity:0;overflow:clip;transition:height .38s cubic-bezier(.3,.7,.2,1),opacity .3s,content-visibility .38s allow-discrete}
 .motion details[open]::details-content{height:auto;opacity:1}
-.motion .btn,.motion nav a,.motion #bar button{transition:background-color .2s,color .2s,border-color .2s}
+.motion .btn,.motion nav a{transition:background-color .2s,color .2s,border-color .2s}
 .motion summary{transition:background-color .5s,box-shadow .5s}
 .motion summary i{transition:transform .25s}.motion summary:hover i{transform:scale(1.14)}
 html:not(.motion) *{transition:none!important}
 @media print{
-  #toast,#swarm,#bar,.under,.more,.ghost,nav,.btn,header button,figure,summary i{display:none!important}
+  #toast,#swarm,.under,.more,.ghost,nav,.btn,header button,figure,summary i{display:none!important}
   html,body,main,.card,.body{position:static!important;height:auto!important;width:auto!important;overflow:visible!important;transform:none!important;visibility:visible!important;display:block!important;box-shadow:none!important}
   .todo{opacity:1!important}
 }
@@ -505,17 +488,12 @@ html:not(.motion) *{transition:none!important}
   </div>
 </section>
 </main>
-<div id="bar">
-  <button id="prev" type="button" aria-label="Previous card">&#8592;</button>
-  <span id="count"></span><div id="wells"></div>
-  <button id="next" type="button" aria-label="Next card">&#8594;</button>
-</div>
 </div>
 
 <div id="toast" role="status"></div>
-<script src="js/models-data.js?v=11"></script>
+<script src="js/models-data.js?v=12"></script>
 <script src="js/models.js?v=11"></script>
 <script src="js/stories.js?v=4"></script>
-<script src="js/resume.js?v=21"></script>
+<script src="js/resume.js?v=22"></script>
 </body>
 </html>
