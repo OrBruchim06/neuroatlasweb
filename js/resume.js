@@ -11,6 +11,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /* ---- 3D pictures ---- */
 const viewers = new Map();
 for (const fig of $$('[data-model]')) viewers.set(fig.closest('.card'), new Viewer(fig, MODELS[fig.dataset.model]));
+/* each tile's reflection: a strip under it that moves with it */
+const under = cards.map(c => {
+  const u = document.createElement('div'), m = document.createElement('canvas');
+  u.className = 'under'; u.setAttribute('aria-hidden', 'true'); u.style.setProperty('--c', getComputedStyle(c).getPropertyValue('--c'));
+  u.append(document.createElement('i')); u.firstChild.append(m); main.prepend(u);
+  if (viewers.has(c)) viewers.get(c).mirror = m;
+  return u;
+});
 /* only the current card and its neighbours are ever drawn */
 const paint = () => cards.forEach((c, i) => { if (Math.abs(i - target) < 2) viewers.get(c)?.ask(); });
 
@@ -30,9 +38,9 @@ function draw() {
   const tilt = lite ? 0 : innerWidth < 700 ? 7 : 13;
   cards.forEach((c, i) => {
     const d = i - pos, far = Math.abs(d) > 1.95;
-    c.style.visibility = far ? 'hidden' : 'visible';
+    c.style.visibility = under[i].style.visibility = far ? 'hidden' : 'visible';
     if (far) return;
-    c.style.transform = Math.abs(d) < .001 ? 'none'
+    c.style.transform = under[i].style.transform = Math.abs(d) < .001 ? 'none'
       : `translate3d(${(d * step).toFixed(2)}px,0,${(Math.abs(d) * 46).toFixed(1)}px) rotateY(${(-d * tilt).toFixed(3)}deg)`;
   });
 }

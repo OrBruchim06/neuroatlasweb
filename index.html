@@ -122,7 +122,7 @@ details.flash summary{background:color-mix(in srgb,var(--c) 28%,transparent);box
 .deck body{height:100vh;height:100dvh;overflow:clip;background:var(--stage)}
 .deck #page{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 .deck nav{background:none;border:0;padding-inline:max(18px,(100% - 1120px)/2)}
-.deck main{position:relative;overflow:clip;perspective:1700px;touch-action:pan-y}
+.deck main{position:relative;perspective:1700px;touch-action:pan-y}
 .deck .card{position:absolute;inset:10px 0 6px;margin:auto;width:min(1120px,84vw);background:var(--card);border-radius:18px;overflow:clip;display:flex;flex-direction:column;box-shadow:0 18px 50px #0003;backface-visibility:hidden}
 .deck .card>header{flex:none;padding-block:20px 16px}
 .deck .card .pad{padding-inline:clamp(20px,4vw,56px)}
@@ -188,14 +188,14 @@ section>header{align-items:center}
 #education .deg{font-size:clamp(23px,2.3vw,32px);line-height:1.25;margin-top:16px}
 #education h4{margin-top:30px;padding-top:18px;border-top:1px solid var(--line);font-size:1.1em}
 @media(min-width:900px){
-  #education .scene{top:0;z-index:2;width:47%;mask-image:linear-gradient(90deg,transparent,#000 16%)}
+  
   #education .body>*{max-width:55%}
-  #research details,#publications .pubs{max-width:57%}#research .scene,#publications .scene{width:47%;mask-image:linear-gradient(90deg,transparent 4%,#000 16%)}
-  #leadership details{max-width:57%}#leadership .scene{width:47%}
-  #contact .scene{width:84%;top:41%;mask-image:none}
-  #clinical .body>*{max-width:48%}#clinical .scene{width:56%}
+  #research details,#publications .pubs{max-width:54%}
+  #leadership details{max-width:54%}
+  
+  #clinical .body>*{max-width:48%}
   .deck .hours{padding-top:12px;gap:16px}.deck .hours b{font-size:clamp(44px,4.6vw,66px)}
-  #skills .skills{columns:2;column-gap:28px;padding-top:6px}#skills .skills>div{margin-bottom:10px}#skills .skills li{padding:1.5px 0;font-size:16px;line-height:1.35}#skills .skills h3{font-size:19px;margin-bottom:2px}#skills .body>*{max-width:57%}#skills .scene{width:47%;mask-image:linear-gradient(90deg,transparent 4%,#000 16%)}
+  #skills .skills{columns:2;column-gap:28px;padding-top:6px}#skills .skills>div{margin-bottom:10px}#skills .skills li{padding:1.5px 0;font-size:16px;line-height:1.35}#skills .skills h3{font-size:19px;margin-bottom:2px}#skills .body>*{max-width:57%}
 }
 @media(max-width:899px){
   .deck .scene{--o:.3;width:100%;top:auto;height:56%;mask-image:linear-gradient(transparent,#000 35%)}
@@ -210,7 +210,50 @@ section>header{align-items:center}
 .deck .tale{display:block;list-style:none;margin:0;padding:0;position:absolute;left:15%;right:30px;bottom:20px;height:2.7em;font-size:18px;line-height:1.35;text-align:center;opacity:0;transition:opacity .4s}
 .deck .tale.on{opacity:1}
 .tale li{position:absolute;inset:0;opacity:0;transition:opacity .35s}.tale li.on{opacity:1}
-@media(min-width:900px){.told canvas{height:calc(100% - 78px)}}
+
+/* tiles: a lit slab with a thick edge, standing on a shiny surface */
+.deck .card{--a:var(--c,var(--temporal));--edge:color-mix(in srgb,var(--a) 46%,#0d0716);bottom:16px;
+  background:radial-gradient(75% 95% at 74% 42%,color-mix(in srgb,var(--a) 25%,transparent),transparent 72%),linear-gradient(155deg,#2c1e42,var(--card) 48%,#120a1e);
+  box-shadow:0 1px 0 color-mix(in srgb,var(--a) 75%,#fff),0 12px 0 var(--edge),0 26px 34px 4px #000a}
+.lite .card{box-shadow:0 12px 0 var(--edge)!important}
+.deck .card>header{box-shadow:inset 0 2px 0 #ffffff70}
+.under{display:none}
+.deck .under{display:block;position:absolute;inset:10px 0 16px;margin:auto;width:min(1120px,84vw);pointer-events:none;backface-visibility:hidden}
+.under i{position:absolute;left:0;right:0;top:calc(100% + 15px);height:64px;border-radius:18px 18px 0 0;overflow:hidden;opacity:.6;
+  background:linear-gradient(color-mix(in srgb,var(--c,var(--temporal)) 46%,#1b1129) 9px,color-mix(in srgb,var(--c,var(--temporal)) 20%,#1b1129) 10px);mask-image:linear-gradient(#000,transparent)}
+.under canvas{position:absolute;left:0;top:10px;width:100%;height:54px}
+.lite .under canvas{display:none}
+.deck #bar{position:relative;z-index:1}
+/* the 3D picture is the background of the whole tile; it dims where the text is */
+.deck .art[data-model]{background:none!important}
+@media(min-width:900px){
+  .deck .card .scene{inset:66px 0 0;width:auto;z-index:0;mask-image:none}
+  .deck #skills .body{padding-block:8px 12px}
+  .deck .card canvas{mask-image:linear-gradient(90deg,#0002 48%,#000 58%)}
+  .deck #contact canvas{mask-image:linear-gradient(#0002 30%,#000 44%)}
+  .deck .tale{left:58%}
+  .deck .proj .body,.deck #top .body{position:static}
+  .deck .proj figure,.deck #top .bench{position:absolute;inset:66px 0 0;height:auto;margin:0;border-radius:0}
+  .deck #top .bench{top:0}
+  .deck .proj .body{grid-template-columns:minmax(0,1fr)}
+  .deck .proj .txt{position:relative;z-index:1;max-width:41%}
+  .deck #p-oral figure{inset:96px 5% 34px 50%;background:none!important;overflow:visible}
+  .deck .proj header{z-index:2}
+  .deck .art figcaption{left:auto;right:22px;bottom:12px}
+  #top .body>div:first-child,.now>h2,.now>ul{position:relative;z-index:1}
+  .deck .now{padding-top:clamp(200px,40vh,420px);pointer-events:none}.deck .now-on .now a,.deck .now canvas{pointer-events:auto}
+}
+@media(max-width:899px){
+  .under canvas{display:none}
+  .deck #p-oral figure{background:none!important}
+  /* edge to edge, without a box of its own */
+  .deck .art[data-model]{margin-inline:calc(-1*clamp(20px,4vw,56px));border-radius:0}
+  .deck .proj .art[data-model]{height:clamp(230px,38vh,440px)}
+  .deck .art figcaption{left:clamp(20px,4vw,56px)}
+}
+
+/* short screens: the project names alone, so Home fits without scrolling */
+@media(min-width:900px) and (max-height:760px){.deck .now li span{display:none}}
 
 /* the swarm never takes a click */
 #swarm{position:fixed;inset:0;z-index:20;pointer-events:none;overflow:clip}
@@ -234,7 +277,7 @@ x-t.on{box-shadow:2px 0 var(--a)}x-t.off{color:transparent}
 .motion summary i{transition:transform .25s}.motion summary:hover i{transform:scale(1.14)}
 html:not(.motion) *{transition:none!important}
 @media print{
-  #toast,#swarm,#bar,.ghost,nav,.btn,header button,figure,summary i{display:none!important}
+  #toast,#swarm,#bar,.under,.ghost,nav,.btn,header button,figure,summary i{display:none!important}
   html,body,main,.card,.body{position:static!important;height:auto!important;width:auto!important;overflow:visible!important;transform:none!important;visibility:visible!important;display:block!important;box-shadow:none!important}
   .todo{opacity:1!important}
 }
@@ -275,13 +318,13 @@ html:not(.motion) *{transition:none!important}
       <li><a href="#p-archer"><b>Archer in 3D</b><span>A Piper Archer you can walk around and sit in</span></a></li>
       <li><a href="#p-oral"><b>Archer oral trainer</b><span>Practice for the private pilot oral exam</span></a></li>
     </ul>
-    <figure class="art bench" data-model="bench"><canvas tabindex="0" role="img" aria-label="A 3D lab bench with a microscope, tube rack, flask, culture dish and pipette. Arrow keys turn it."></canvas><figcaption>Drag to spin</figcaption></figure>
+    <figure class="art bench" data-model="bench" data-at=".46 .5 .75 .27"><canvas tabindex="0" role="img" aria-label="A 3D lab bench with a microscope, tube rack, flask, culture dish and pipette. Arrow keys turn it."></canvas><figcaption>Drag to spin</figcaption></figure>
   </div>
 </div>
 </section>
 
 <section id="education" class="card" style="--c:var(--cerebellum)">
-  <figure class="scene" data-model="chapel" aria-hidden="true"><canvas></canvas></figure>
+  <figure class="scene" data-model="chapel" data-at=".45 1 .775 .5" aria-hidden="true"><canvas></canvas></figure>
   <header class="pad"><h2>Education</h2></header>
   <div class="body pad edu">
     <h3>Duke University</h3>
@@ -293,7 +336,7 @@ html:not(.motion) *{transition:none!important}
 </section>
 
 <section id="research" class="card" style="--c:var(--motor)">
-  <figure class="scene told" data-model="knock" aria-hidden="true"><canvas></canvas><ol class="tale"><li>The gene is on. RNA polymerase copies it into RNA.</li><li>A guide RNA leads dCas9 to the matching spot on the DNA.</li><li>dCas9-KRAB blocks the gene, so far less RNA is made. The DNA is never cut.</li></ol></figure>
+  <figure class="scene told" data-model="knock" data-at=".42 .8 .775 .44" aria-hidden="true"><canvas></canvas><ol class="tale"><li>The gene is on. RNA polymerase copies it into RNA.</li><li>A guide RNA leads dCas9 to the matching spot on the DNA.</li><li>dCas9-KRAB blocks the gene, so far less RNA is made. The DNA is never cut.</li></ol></figure>
   <header class="pad"><h2>Research</h2><button type="button" data-all>Open all</button></header>
   <div class="body pad">
     <details id="west">
@@ -339,7 +382,7 @@ html:not(.motion) *{transition:none!important}
 </section>
 
 <section id="publications" class="card" style="--c:var(--temporal)">
-  <figure class="scene" data-model="dragonfly" aria-hidden="true"><canvas></canvas></figure>
+  <figure class="scene" data-model="dragonfly" data-at=".42 1 .775 .5" aria-hidden="true"><canvas></canvas></figure>
   <header class="pad"><h2>Publications</h2></header>
   <div class="body pad">
     <ul class="pubs">
@@ -356,7 +399,7 @@ html:not(.motion) *{transition:none!important}
 </section>
 
 <section id="skills" class="card" style="--c:var(--parietal)">
-  <figure class="scene told" data-model="surgery" aria-hidden="true"><canvas></canvas><ol class="tale"><li>The mouse is asleep under anesthesia, with its head held still.</li><li>The arm lines the electrode up with an exact spot in the brain.</li><li>The electrode is lowered into the brain, and its signals show up on the screen.</li></ol></figure>
+  <figure class="scene told" data-model="surgery" data-at=".44 .8 .775 .44" aria-hidden="true"><canvas></canvas><ol class="tale"><li>The mouse is asleep under anesthesia, with its head held still.</li><li>The arm lines the electrode up with an exact spot in the brain.</li><li>The electrode is lowered into the brain, and its signals show up on the screen.</li></ol></figure>
   <header class="pad"><h2>Skills</h2></header>
   <div class="body pad">
     <p class="tip">Click an underlined skill to see where I used it.</p>
@@ -413,7 +456,7 @@ html:not(.motion) *{transition:none!important}
 </section>
 
 <section id="leadership" class="card" style="--c:var(--frontal)">
-  <figure class="scene" data-model="stage" aria-hidden="true"><canvas></canvas></figure>
+  <figure class="scene" data-model="stage" data-at=".44 1 .775 .5" aria-hidden="true"><canvas></canvas></figure>
   <header class="pad"><h2>Leadership</h2><button type="button" data-all>Open all</button></header>
   <div class="body pad">
     <details>
@@ -434,7 +477,7 @@ html:not(.motion) *{transition:none!important}
 </section>
 
 <section id="clinical" class="card" style="--c:var(--brainstem)">
-  <figure class="scene" data-model="theatre" aria-hidden="true"><canvas></canvas></figure>
+  <figure class="scene" data-model="theatre" data-at=".47 1 .765 .5" aria-hidden="true"><canvas></canvas></figure>
   <header class="pad"><h2>Clinical exposure</h2></header>
   <div class="body pad"><div class="hours">
     <div><b>33 hours</b><p>Physician shadowing at Duke: neurosurgery, craniomaxillofacial surgery, psychiatry and TMS/ECT.</p></div>
@@ -442,7 +485,7 @@ html:not(.motion) *{transition:none!important}
   </div><figure class="gear heart"><svg viewBox="0 0 1000 230" role="img" aria-label="A heart trace on chart paper and a stethoscope" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><g class="part"><rect x="240" y="18" width="756" height="194" rx="8" fill="#fdeef0" stroke="none"/><g stroke="#f3b9c4" stroke-width="1.500"><path d="M267 18v194"/><path d="M294 18v194"/><path d="M321 18v194"/><path d="M348 18v194"/><path d="M375 18v194"/><path d="M402 18v194"/><path d="M429 18v194"/><path d="M456 18v194"/><path d="M483 18v194"/><path d="M510 18v194"/><path d="M537 18v194"/><path d="M564 18v194"/><path d="M591 18v194"/><path d="M618 18v194"/><path d="M645 18v194"/><path d="M672 18v194"/><path d="M699 18v194"/><path d="M726 18v194"/><path d="M753 18v194"/><path d="M780 18v194"/><path d="M807 18v194"/><path d="M834 18v194"/><path d="M861 18v194"/><path d="M888 18v194"/><path d="M915 18v194"/><path d="M942 18v194"/><path d="M969 18v194"/><path d="M240 45.7h756"/><path d="M240 73.4h756"/><path d="M240 101.1h756"/><path d="M240 128.8h756"/><path d="M240 156.5h756"/><path d="M240 184.2h756"/></g></g><g class="part"><path class="ecg" pathLength="1" d="M250 128l26 0q8-16 16 0l14 0 6 8 10-74 12 98 8-32 16 0q12-26 26 0l26 0l26 0q8-16 16 0l14 0 6 8 10-74 12 98 8-32 16 0q12-26 26 0l26 0l26 0q8-16 16 0l14 0 6 8 10-74 12 98 8-32 16 0q12-26 26 0l26 0l26 0q8-16 16 0l14 0 6 8 10-74 12 98 8-32 16 0q12-26 26 0l26 0L986 128" stroke="#1f1430" stroke-width="5"/></g><g class="part"><path d="M30 22q-14 2-12 18 4 62 50 66 46-4 50-66 2-16-12-18" stroke-width="8"/><path d="M68 106v34q0 62 56 62 50 0 50-50v-12" stroke-width="8" stroke="#74aaf0"/></g><g class="part"><circle cx="174" cy="116" r="27" fill="var(--glass)"/><circle cx="174" cy="116" r="14" fill="#dba679" stroke-width="3.500"/></g></svg></figure></div>
 </section>
 <section id="contact" class="card">
-  <figure class="scene" data-model="neuron" aria-hidden="true"><canvas></canvas></figure>
+  <figure class="scene" data-model="neuron" data-at=".8 .54 .54 .68" aria-hidden="true"><canvas></canvas></figure>
   <header class="pad"><h2>Get in touch</h2></header>
   <div class="body pad edu">
     <h3>Say hello</h3>
@@ -460,8 +503,8 @@ html:not(.motion) *{transition:none!important}
 
 <div id="toast" role="status"></div>
 <script src="js/models-data.js?v=10"></script>
-<script src="js/models.js?v=9"></script>
+<script src="js/models.js?v=10"></script>
 <script src="js/stories.js?v=4"></script>
-<script src="js/resume.js?v=18"></script>
+<script src="js/resume.js?v=19"></script>
 </body>
 </html>

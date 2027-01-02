@@ -94,7 +94,11 @@ window.Viewer = class {
     const W = Math.round(w * d), H = Math.round(h * d);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     this.d = d; this.w = w; this.h = h;
-    this.k = Math.min(w, h * (this.M.wide || 1.15)) / this.M.size;
+    /* on wide screens the picture fills its whole tile, with the model beside the text:
+       share of the width and height it may use, then where its middle sits */
+    const [fw, fh, x, y] = innerWidth >= 900 ? (this.place ||= (this.fig.dataset.at || (this.M.scene ? '.5 1 .75 .5' : '.56 1 .72 .5')).split(' ').map(Number)) : [1, 1, .5, .5];
+    this.cx = w * x; this.cy = h * y; this.room = w * fw / 2; this.far = fw < 1 ? 14 : 5;
+    this.k = Math.min(w * fw, h * fh * (this.M.wide || 1.15)) / this.M.size;
   }
   camera() {
     const a = this.yaw * Math.PI / 180, e = this.pitch * Math.PI / 180;
@@ -107,7 +111,7 @@ window.Viewer = class {
   }
   spot(x, y, z) {
     const a = this.M.at, [r, d, n] = this.dir(x - a[0], y - a[1], z - a[2]);
-    return [this.w / 2 + r, this.h / 2 + d, n];
+    return [this.cx + r, this.cy + d, n];
   }
   /* where a part is now, in page coordinates, optionally some way along an axis */
   page(i, axis, far = 0) {
@@ -129,7 +133,7 @@ window.Viewer = class {
     if (!still && (this.pace > 30 || (this.cost > 12 && !this.light) || document.documentElement.classList.contains('lite'))) { this.ss = 1; this.lighten(); this.pace = 16; }
     if (still) this.q = 1;
     this.fit(); this.camera();
-    const { ca, sa, ce, se, k, M } = this, cx = this.w / 2, cy = this.h / 2;
+    const { ca, sa, ce, se, k, M, cx, cy } = this;
     g.setTransform(this.d, 0, 0, this.d, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
     const ink = this.ink || (this.ink = getComputedStyle(this.fig).color);
@@ -176,6 +180,7 @@ window.Viewer = class {
     for (let i = 0; i < this.parts.length; i++) if (this.parts[i].giz) this.gizmo(i);
     if (!M.scene) this.compass(ink);
     if (this.tags) this.names();
+    this.reflect();
     if (still) return;
     /* drop detail if this computer finds it heavy */
     this.cost = this.cost * .9 + Math.min(40, performance.now() - t0) * .1;
@@ -237,9 +242,9 @@ window.Viewer = class {
   }
   grid(ink) {
     if (this.pitch < 3) return;
-    const S = this.M.size * .6, [x, y] = this.M.at, z = this.floor - S * .02;
-    for (let i = -5; i <= 5; i++) {
-      const t = i * S / 5;
+    const n = this.far, S = this.M.size * .12 * n, [x, y] = this.M.at, z = this.floor - this.M.size * .012;
+    for (let i = -n; i <= n; i++) {
+      const t = i * S / n;
       this.line(this.spot(x + t, y - S, z), this.spot(x + t, y + S, z), i ? ink : AX[1], i ? 1 : 1.5, i ? .13 : .6);
       this.line(this.spot(x - S, y + t, z), this.spot(x + S, y + t, z), i ? ink : AX[0], i ? 1 : 1.5, i ? .13 : .6);
     }
@@ -304,13 +309,23 @@ window.Viewer = class {
       if (!t) continue;
       const p = this.parts.find(p => p.name === t.p), o = p.off || [0, 0, 0], q = this.k / 29, [x, y] = this.spot(...(t.at || p.mid).map((m, d) => m + o[d]));
       const w = g.measureText(t.text).width + 18, h = small ? 20 : 26;
-      const X = Math.max(w / 2 + 4, Math.min(this.w - w / 2 - 8, x + t.x * q)), Y = Math.max(h / 2 + 2, Math.min(this.h - h / 2 - 2, y + t.y * q));
+      const X = Math.max(Math.max(0, this.cx - this.room) + w / 2 + 4, Math.min(this.w - w / 2 - 8, x + t.x * q)), Y = Math.max(h / 2 + 2, Math.min(this.h - h / 2 - 2, y + t.y * q));
       this.line([x, y], [X, Y], '#fff', 1.5, .8);
       g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill();
       g.fillStyle = '#f3eef9'; g.beginPath(); g.roundRect(X - w / 2, Y - h / 2, w, h, 8); g.fill();
       g.fillStyle = '#1f1430'; g.fillText(t.text, X, Y + .5);
     }
     g.textAlign = 'start'; g.textBaseline = 'alphabetic';
+  }
+  /* the tile's lower edge, upside down, on the surface it stands on */
+  reflect() {
+    const c = this.mirror;
+    if (!c || !c.clientWidth || document.documentElement.classList.contains('lite')) return;
+    const r = Math.min(1, 560 / this.w), W = Math.round(this.w * r), h = c.clientHeight, H = Math.round(h * r), g = c.getContext('2d');
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+    g.setTransform(1, 0, 0, -1, 0, H);
+    g.drawImage(this.canvas, 0, (this.h - h) * this.d, this.w * this.d, h * this.d, 0, 0, W, H);
   }
   ask() { if (!this.raf) this.raf = requestAnimationFrame(() => this.draw()); }
   rest(i) { const p = this.parts[i]; p.off = p.giz = null; p.ang = p.glow = 0; this.ask(); }
