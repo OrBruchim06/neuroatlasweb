@@ -103,7 +103,7 @@ function go(i, jump) {
     try { history.replaceState(null, '', i ? '#' + c.id : location.pathname + location.search); } catch {}
   }
   if (jump || !moving()) { pos = target; vel = 0; draw(); } else wake();
-  if (changed) { paint(); build(cards[i]); }
+  if (changed) { paint(); build(cards[i]); visited(cards[i]); }
 }
 /* open the card that holds an id, and the entry itself if it is one */
 function show(id, jump) {
@@ -536,9 +536,30 @@ for (const a of $$('a[href^="mailto:"]')) a.addEventListener('click', async e =>
   toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
 });
 
+/* ---- visitor counts: no cookies, nothing personal ---- */
+const tally = o => { try { window.goatcounter?.count?.(o); } catch {} };
+/* a section counts once someone stays on it for two seconds; Home is counted by the script itself */
+let stay = 0;
+function visited(c) {
+  clearTimeout(stay);
+  if (c.id !== 'top') stay = setTimeout(() => { if (!document.hidden) tally({ path: '/#' + c.id, title: $('h1,h2', c).textContent, referrer: '' }); }, 2000);
+}
+const CLICKS = [['resume.pdf', 'Resume PDF'], ['atlas.html', 'The Sectioned Brain'], ['archer-3d', 'Archer in 3D'], ['pilot-oral', 'Archer oral trainer'], ['chromewebstore', 'BetterDocs store page'], ['linkedin', 'LinkedIn'], ['scholar.google', 'Google Scholar'], ['ixaf027', 'Paper: dragonfly gene families'], ['1917241', 'Paper: dragonfly populations'], ['nchcureca', 'Paper: neurofeedback and stress'], ['ted.com', 'TEDx event'], ['mailto:', 'Email']];
+const clicked = e => {
+  const a = e.target.closest?.('.now-on a'), hit = a && e.button < 2 && CLICKS.find(([k]) => a.href.includes(k));
+  if (hit) tally({ path: 'click: ' + hit[1], title: hit[1], referrer: '', event: true });
+};
+addEventListener('click', clicked); addEventListener('auxclick', clicked);
+
 /* ---- start ---- */
+const own = location.hash === '#toggle-goatcounter';
 prepare();
 layout();
 if (!show(location.hash.slice(1), true)) go(0, true);
+/* opening the site with #toggle-goatcounter leaves this browser out of the counts; once the script has read it, it goes */
+if (own && !window.goatcounter?.count) {
+  history.replaceState(null, '', '#toggle-goatcounter');
+  $('#gc').addEventListener('load', () => history.replaceState(null, '', location.pathname));
+}
 fetchRest();
 }
