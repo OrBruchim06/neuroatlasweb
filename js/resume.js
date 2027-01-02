@@ -434,6 +434,17 @@ document.addEventListener('visibilitychange', () => {
 /* every card but the current one waits as a blank canvas, so it is built again on each visit */
 function prepare() { if (moving()) cards.forEach((c, i) => { if (i !== target) $$(UNITS, c).forEach(el => el.classList.add('todo')); }); paint(); }
 
+/* ---- more below: a haze over the last lines until the end of the card is reached ---- */
+for (const c of cards) {
+  const b = $('.body', c), m = document.createElement('div');
+  m.className = 'more'; m.innerHTML = '<button type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 7l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+  const see = () => m.classList.toggle('on', b.scrollHeight - b.clientHeight - b.scrollTop > 8), size = new ResizeObserver(see);
+  m.firstChild.addEventListener('click', () => b.scrollBy({ top: b.clientHeight * .7, behavior: moving() ? 'smooth' : 'auto' }));
+  b.addEventListener('scroll', see, { passive: true });
+  for (const e of [b, ...b.children]) size.observe(e);
+  c.append(m);
+}
+
 /* ---- entries ---- */
 for (const b of $$('[data-all]')) {
   const all = $$('details', b.closest('section'));
